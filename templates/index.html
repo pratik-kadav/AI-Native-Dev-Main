@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+  <h2>Dashboard</h2>
+  <div>
+    <strong>Active bookings:</strong> <span id="activeCount">{{ bookings|length }}</span></div>
+
+  <div id="demoNotice" style="margin-top:8px; color:#6b7280; font-size:0.95rem">Demo mode: local appointments (if any) are stored in your browser and shown below.</div>
+
+  <div id="pendingCard"></div>
+
+  <table id="bookingsTable" style="margin-top:12px; width:100%;">
+    <thead><tr><th>ID</th><th>Patient</th><th>Doctor</th><th>Datetime</th><th>Status</th></tr></thead>
+    <tbody id="bookingsBody">
+      {% for a in bookings %}
+        <tr>
+          <td>{{ a.id }}</td>
+          <td>{{ a.patient_id }}</td>
+          <td>{% set doc = doctors.get(a.doctor_id) %}{{ doc.name if doc else 'Unknown' }}</td>
+          <td>{{ a.datetime_iso }}</td>
+          <td>{{ a.status }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5">No active bookings</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <!-- embed server data as JSON blob to avoid Jinja-in-JS and |safe usage -->
+  <script type="application/json" id="server-data">{{ {'doctors': doctors, 'user': user, 'bookings_count': bookings|length}|tojson }}</script>
+
+  <script type="module">
+    // 1. Import required utilities cleanly via Flask url_for
+    import { 
+        escapeHTML, 
+        loadDemoAppointments, 
+        saveDemoAppointments
+    } from "{{ url_for('static', filename='helpers.js') }}";
+
+    // read server-side blob and parse safely
+    let DOCTORS_MAP = {};
+    let SERVER_USER = null;
+    let SERVER_BOOKINGS_COUNT = 0;
+    try{
+      const blob = document.getElementById('server-data').textContent;
+      const parsed = JSON.parse(blob || '{}');
+      DOCTORS_MAP = parsed.doctors || {};
+      SERVER_USER = parsed.user || null;
+      SERVER_BOOKINGS_COUNT = parsed.bookings_count || 0;
+    }catch(e){ console.warn('Failed to parse server-data', e); }
+
+    function doctorNameFor(id){ return DOCTORS_MAP[id] ? DOCTORS_MAP[id].name : id; }
+
+    const demo = loadDemoAppointments();
+    const tbody = document.getElementById('bookingsBody');
+    const activeCount = document.getElementById('activeCount');
+    let count = Number(SERVER_BOOKINGS_COUNT) || 0;
+    if (demo && demo.length){
+      for (const d of demo){
+        const tr = document.createElement('tr');
+        const tdId = document.createElement('td'); tdId.textContent = d.id; tr.appendChild(tdId);
+        const tdPat = document.createElement('td'); tdPat.textContent = d.patient_id; tr.appendChild(tdPat);
+        const tdDoc = document.createElement('td'); tdDoc.textContent = doctorNameFor(d.doctor_id); tr.appendChild(tdDoc);
+        const tdDt = document.createElement('td'); tdDt.textContent = d.datetime_iso; tr.appendChild(tdDt);
+        const tdStatus = document.createElement('td'); tdStatus.textContent = d.status; tr.appendChild(tdStatus);
+        tbody.appendChild(tr);
+        count++;
+      }
+      activeCount.textContent = count;
+    }
+
+    // If user is doctor, show pending approvals from both server and demo appointments
+    const USER = SERVER_USER || null;
+    if (USER && USER.role === 'doctor'){
+      const pending = [];
+      for (const d of demo){ if (d.status === 'PENDING' && d.doctor_id === USER.id) pending.push(d); }
+      const card = document.getElementById('pendingCard');
+      const wrapper = document.createElement('div'); wrapper.className = 'card'; wrapper.style.marginTop = '12px'; wrapper.style.padding = '10px';
+      const title = document.createElement('strong'); title.textContent = 'Pending approvals for you'; wrapper.appendChild(title);
+      const ul = document.createElement('ul');
+      if (pending.length === 0){ const li = document.createElement('li'); li.textContent = 'No pending appointments'; ul.appendChild(li); }
+      for (const p of pending){
+        const li = document.createElement('li');
+        const dtSafe = escapeHTML(p.datetime_iso);
+        const patientSafe = escapeHTML(p.patient_id);
+        li.innerHTML = dtSafe + ' — Patient: ' + patientSafe + ' ';
+        const btn = document.createElement('button'); btn.textContent = 'Confirm'; btn.className = 'confirmDemo'; btn.dataset.id = p.id;
+        li.appendChild(btn);
+        ul.appendChild(li);
+      }
+      wrapper.appendChild(ul);
+      card.appendChild(wrapper);
+
+      // wire confirm buttons for demo appointments (attach once using event delegation)
+      card.addEventListener('click', function(ev){
+        const target = ev.target;
+        if (target && target.classList && target.classList.contains('confirmDemo')){
+          const id = target.dataset.id;
+          const store = loadDemoAppointments();
+          const apt = store.find(x=>x.id===id);
+          if (!apt) return alert('Appointment not found');
+          apt.status = 'CONFIRMED';
+          apt.history = apt.history || [];
+          apt.history.push({ at: new Date().toISOString(), from_status: 'PENDING', to_status: 'CONFIRMED', by: USER.id, actor_role: USER.role });
+          saveDemoAppointments(store);
+          alert('Confirmed locally');
+          location.reload();
+        }
+      });
+    }
+</script>
+
+{% endblock %}

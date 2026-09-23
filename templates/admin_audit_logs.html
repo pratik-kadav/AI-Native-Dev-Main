@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}System Audit Logs{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto">
+    <h1 class="text-2xl font-bold mb-6 text-on-surface">System Audit Logs</h1>
+
+    <div class="bg-surface-principal p-6 rounded-lg shadow-sm border border-surface-container-highest">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="text-on-surface-variant">
+                    <th class="border-b border-surface-container-highest p-3">Timestamp</th>
+                    <th class="border-b border-surface-container-highest p-3">Actor (ID)</th>
+                    <th class="border-b border-surface-container-highest p-3">Action</th>
+                    <th class="border-b border-surface-container-highest p-3">Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr class="hover:bg-surface-container-low transition">
+                    <td class="border-b border-surface-container-highest p-3 text-sm text-on-surface-variant">{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                    <td class="border-b border-surface-container-highest p-3 font-medium text-on-surface">{{ log.user_id }}</td>
+                    <td class="border-b border-surface-container-highest p-3 text-on-surface">{{ log.action }}</td>
+                    <td class="border-b border-surface-container-highest p-3 text-sm text-on-surface-variant">{{ log.details }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

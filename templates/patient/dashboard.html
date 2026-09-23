@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}Patient Dashboard - Clinical Calm{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto space-y-6">
+    <div class="bg-surface-principal p-8 rounded-lg shadow-sm border border-surface-container-highest">
+        <h1 class="text-2xl font-bold text-on-surface mb-6">Appointment Details</h1>
+        
+        <div class="grid grid-cols-2 gap-4 mb-6">
+            <div class="bg-surface-container-low p-4 rounded-md">
+                <p class="text-[10px] font-bold text-primary uppercase">Practitioner</p>
+                <p class="text-sm text-on-surface font-semibold">{{ apt['practitioner_name'] }}</p>
+            </div>
+            <div class="bg-surface-container-low p-4 rounded-md">
+                <p class="text-[10px] font-bold text-primary uppercase">Date/Time</p>
+                <p class="text-sm text-on-surface font-semibold">{{ apt['start_time'].strftime('%Y-%m-%d %H:%M') }}</p>
+            </div>
+            <div class="bg-surface-container-low p-4 rounded-md col-span-2">
+                <p class="text-[10px] font-bold text-primary uppercase">Reason</p>
+                <p class="text-sm text-on-surface font-semibold">{{ apt['reason_for_visit'] }}</p>
+            </div>
+        </div>
+        
+        <div class="border-t border-surface-container-highest pt-6">
+            <p class="text-sm font-semibold text-on-surface mb-2">Status: 
+                <span class="px-2 py-1 text-xs rounded-full 
+                    {% if apt['status'] == 'SCHEDULED' %}bg-blue-100 text-blue-800
+                    {% elif apt['status'] == 'PROPOSED_RESCHEDULE' %}bg-yellow-100 text-yellow-800
+                    {% elif apt['status'] == 'CANCELLED' %}bg-red-100 text-red-800
+                    {% else %}bg-green-100 text-green-800{% endif %}">
+                    {{ apt['status'] }}
+                </span>
+            </p>
+            
+            {% if apt['status'] == 'PROPOSED_RESCHEDULE' %}
+                <div class="bg-yellow-50 p-4 rounded mb-4">
+                    <p class="text-sm font-bold">New Proposed Time: {{ apt['start_time'].strftime('%Y-%m-%d %H:%M') }}</p>
+                    <p class="text-sm">Reason: {{ apt['reason_for_visit'] }}</p>
+                </div>
+                <form action="{{ url_for('patient.view_dashboard', token=token) }}" method="POST">
+                    <input type="hidden" name="action" value="accept_reschedule">
+                    <button type="submit" class="w-full bg-primary text-white font-semibold py-2 rounded-md hover:bg-opacity-95 transition mb-2">
+                        Accept Reschedule
+                    </button>
+                </form>
+            {% endif %}
+            
+            {% set is_terminal = apt['status'] in ['CHECKED_IN', 'COMPLETED', 'CANCELLED'] %}
+            {% set is_within_lockout = (start_time - now) < timedelta(hours=2) %}
+            
+            {% if not is_terminal and not is_within_lockout %}
+                <form action="{{ url_for('patient.view_dashboard', token=token) }}" method="POST" onsubmit="return confirm('Are you sure you want to cancel this appointment?')">
+                    <input type="hidden" name="action" value="cancel">
+                    <button type="submit" class="w-full bg-error text-white font-semibold py-2 rounded-md hover:bg-opacity-95 transition">
+                        Cancel Appointment
+                    </button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

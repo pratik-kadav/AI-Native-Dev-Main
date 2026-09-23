@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Settings - Clinical Calm{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto p-6 bg-surface-principal rounded-lg shadow-md">
+    <h1 class="text-3xl font-bold text-on-surface mb-6">Settings</h1>
+    
+    <div class="flex items-center justify-between p-4 bg-surface-container-low rounded-lg">
+        <div>
+            <h2 class="text-lg font-semibold text-on-surface">Dark Mode</h2>
+            <p class="text-sm text-on-surface-variant">Toggle between light and dark themes.</p>
+        </div>
+        <button id="dark-mode-toggle" 
+                role="switch"
+                aria-checked="{{ 'true' if current_theme == 'dark' else 'false' }}"
+                class="bg-primary text-white px-6 py-2 rounded-full font-semibold transition-transform transform hover:scale-105 active:scale-95 shadow-lg">
+            Toggle Theme
+        </button>
+    </div>
+</div>
+
+<script type="module">
+    import ThemeManager from "{{ url_for('static', filename='theme-manager.js') }}";
+    document.getElementById('dark-mode-toggle').onclick = () => {
+        ThemeManager.toggle();
+    };
+</script>
+{% endblock %}

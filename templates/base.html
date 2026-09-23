@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full {% if request.cookies.get('theme') == 'dark' %}dark{% endif %}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Clinical Calm - Hospital Appointment System{% endblock %}</title>
+    <!-- Tailwind Stylesheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='dist/output.css') }}">
+    <script src="{{ url_for('static', filename='theme-manager.js') }}" type="module"></script>
+    <script src="{{ url_for('static', filename='event-delegation.js') }}"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        :root {
+            color-scheme: light;
+        }
+        .dark {
+            color-scheme: dark;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface flex flex-col min-h-full"> 
+
+    <!-- Top Navigation Header -->
+    <header class="bg-surface-principal border-b border-surface-container-highest shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <!-- Branding -->
+                <div class="flex items-center space-x-3">
+                    <span class="text-2xl font-bold text-primary flex items-center">
+                        <svg class="h-8 w-8 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
+                        </svg>
+                        Clinical Calm
+                    </span>
+                </div>
+                
+                <!-- Action Navigation Options -->
+                <nav class="flex space-x-4 items-center">
+                    <a href="{{ url_for('patient.index') }}" class="text-on-surface-variant hover:text-primary font-medium text-sm transition px-3 py-2 rounded-md">Search Doctors</a>
+                    <a href="{{ url_for('patient.book') }}" class="text-on-surface-variant hover:text-primary font-medium text-sm transition px-3 py-2 rounded-md">Book Appointment</a>
+                    <a href="{{ url_for('patient.settings') }}" class="text-on-surface-variant hover:text-primary" title="Settings">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </a>
+                    
+                    <span class="border-l border-surface-container-highest h-6 mx-2"></span>
+                    
+                    {% if current_user and current_user.is_authenticated %}
+                        <span class="text-xs font-semibold px-2.5 py-1 bg-surface-container-low text-primary rounded-full uppercase">
+                            {{ current_user.role | replace('_', ' ') if (current_user and current_user.role) else 'USER' }}
+                        </span>
+                        {% if current_user.role == 'CLINIC_ADMINISTRATOR' %}
+                             <a href="{{ url_for('admin.dashboard') }}" class="text-on-surface-variant hover:text-primary font-medium text-sm">Admin Control</a>
+                         {% elif current_user.role == 'CLINIC_RECEPTIONIST' %}
+                             <a href="{{ url_for('staff.reception_dashboard') }}" class="text-on-surface-variant hover:text-primary font-medium text-sm">Reception Ledger</a>
+                         {% elif current_user.role == 'PRACTITIONER' %}
+                             <a href="{{ url_for('staff.practitioner_dashboard') }}" class="text-on-surface-variant hover:text-primary font-medium text-sm">Clinician Queue</a>
+                         {% endif %}
+                        <a href="{{ url_for('auth.logout') }}" class="bg-error text-white text-xs px-3 py-1.5 rounded-md hover:bg-opacity-90 transition font-semibold shadow-sm">Logout</a>
+                    {% else %}
+                        <a href="{{ url_for('auth.login') }}" class="bg-primary text-white text-xs px-4 py-2 rounded-md hover:bg-opacity-90 transition font-semibold shadow-sm">Staff Login</a>
+                    {% endif %}
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Global Alerts / Toast Notification Hub -->
+    <div class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 mt-4">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="p-4 mb-4 rounded-md text-sm font-medium {% if category == 'success' %}bg-green-100 text-green-800{% elif category == 'error' %}bg-red-100 text-red-800{% else %}bg-blue-100 text-blue-800{% endif %} flex justify-between items-center shadow-sm">
+                        <span>{{ message }}</span>
+                        <button data-action="dismiss-element" class="text-xs hover:underline uppercase tracking-wider font-semibold opacity-70">Dismiss</button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <!-- Main Content Body -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-surface-principal border-t border-surface-container-highest mt-auto py-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+            <p class="text-xs text-on-surface-variant opacity-80">© 2026 Clinical Calm Healthcare Systems. Strict HIPAA Compliance Protected Entity.</p>
+            <p class="text-xs text-on-surface-variant font-semibold">Security Protocol Status: ACTIVE</p>
+        </div>
+    </footer>
+
+</body>
+</html>

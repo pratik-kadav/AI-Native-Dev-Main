@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}Doctor Dashboard - Clinical Calm{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <h1 class="text-2xl font-bold text-on-surface">Welcome, {{ doctor.name }}</h1>
+    
+    <!-- Active Queue -->
+    <div class="bg-surface-principal p-6 rounded-lg shadow-sm border border-surface-container-highest">
+        <h2 class="text-lg font-bold text-on-surface mb-4">Today's Patient Queue</h2>
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="border-b border-surface-container-highest">
+                    <th class="p-3 text-xs font-bold text-on-surface-variant uppercase">Patient</th>
+                    <th class="p-3 text-xs font-bold text-on-surface-variant uppercase">Time</th>
+                    <th class="p-3 text-xs font-bold text-on-surface-variant uppercase">Status</th>
+                    <th class="p-3 text-xs font-bold text-on-surface-variant uppercase">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for apt in queue %}
+                <tr class="border-b border-surface-container-highest hover:bg-surface-container-low transition">
+                    <td class="p-3 text-sm font-medium">{{ apt['patient_name'] }}</td>
+                    <td class="p-3 text-sm">{{ apt['start_time'].strftime('%H:%M') }}</td>
+                    <td class="p-3 text-sm font-semibold text-primary">{{ apt['status'] }}</td>
+                    <td class="p-3">
+                        <a href="{{ url_for('staff.view_chart', apt_id=apt['id']) }}" class="text-xs bg-primary text-white px-3 py-1 rounded hover:bg-opacity-95">Chart</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="p-4 text-center text-sm text-on-surface-variant">No patients in queue.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

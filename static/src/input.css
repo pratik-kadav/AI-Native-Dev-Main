@@ -1,0 +1,148 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/forms";
+
+@theme {
+  /* CSS Variables for Dynamic Theming */
+  --color-background: var(--color-background);
+  --color-surface: var(--color-surface);
+  --color-surface-principal: var(--color-surface-principal);
+  --color-surface-container-low: var(--color-surface-container-low);
+  --color-surface-container-highest: var(--color-surface-container-highest);
+  --color-on-surface: var(--color-on-surface);
+  --color-on-surface-variant: var(--color-on-surface-variant);
+  --color-primary: var(--color-primary);
+  --color-primary-container: var(--color-primary-container);
+  --color-on-primary-container: var(--color-on-primary-container);
+  --color-secondary: var(--color-secondary);
+  --color-error: var(--color-error);
+  --color-on-background: var(--color-on-background);
+
+  /* Centralized Theme Extensions */
+  --color-tertiary: #98453e;
+  --color-tertiary-container: #e27f76;
+  --color-background-principal: #FAFAFA;
+  --color-on-secondary-container: #546a2e;
+  --color-on-primary-fixed: #002117;
+  --color-on-error: #ffffff;
+  --color-surface-dim: #c9dcf3;
+  --color-on-secondary-fixed: #131f00;
+  --color-secondary-fixed: #d2eca2;
+  --color-on-secondary: #ffffff;
+  --color-on-tertiary: #ffffff;
+  --color-surface-container-lowest: #ffffff;
+  --color-inverse-on-surface: #e8f2ff;
+  --color-secondary-container: #cfe99f;
+  --color-tertiary-fixed-dim: #ffb4ac;
+  --color-primary-fixed-dim: #74d9b5;
+  --color-on-tertiary-container: #5f1a17;
+  --color-inverse-primary: #74d9b5;
+  --color-surface-tint: #006c52;
+  --color-text-secondary: #7F8C8D;
+  --color-on-secondary-fixed-variant: #394d14;
+  --color-primary-fixed: #91f6d1;
+  --color-inverse-surface: #203243;
+  --color-outline-variant: #bdc9c2;
+  --color-error-container: #ffdad6;
+  --color-surface-container: #e3efff;
+  --color-on-error-container: #93000a;
+  --color-surface-container-high: #d9eaff;
+  --color-on-primary-fixed-variant: #00513d;
+  --color-system-error: #D9534F;
+  --color-surface-bright: #f7f9ff;
+  --color-on-tertiary-fixed: #3f0304;
+  --color-tertiary-fixed: #ffdad6;
+  --color-on-tertiary-fixed-variant: #7a2e29;
+  --color-on-primary: #ffffff;
+  --color-outline: #6e7a74;
+  --color-secondary-fixed-dim: #b6d088;
+
+  /* Custom Spacings mapping */
+  --spacing-lg: 32px;
+  --spacing-xs: 8px;
+  --spacing-gutter: 24px;
+  --spacing-xl: 48px;
+  --spacing-margin: 32px;
+  --spacing-md: 24px;
+  --spacing-sm: 16px;
+}
+
+/* Light Theme Variables */
+:root {
+  color-scheme: light;
+  --color-background: #f7f9ff;
+  --color-surface: #f7f9ff;
+  --color-surface-principal: #FFFFFF;
+  --color-surface-container-low: #edf4ff;
+  --color-surface-container-highest: #d1e4fb;
+  --color-on-surface: #091d2e;
+  --color-on-surface-variant: #3e4944;
+  --color-primary: #006c52;
+  --color-primary-container: #45ac8b;
+  --color-on-primary-container: #003b2b;
+  --color-secondary: #50652a;
+  --color-error: #ba1a1a;
+  --color-on-background: #091d2e;
+}
+
+/* Dark Theme Variables */
+.dark {
+  color-scheme: dark;
+  --color-background: #05101a;
+  --color-surface: #0d2840;
+  --color-surface-principal: #12304d;
+  --color-surface-container-low: #1a3a5a;
+  --color-surface-container-lowest: #0d2840;
+  --color-surface-container-highest: #2a4a7a;
+  --color-on-surface: #e0e8f0;
+  --color-on-surface-variant: #a0b0b0;
+  --color-primary: #006c52;
+  --color-primary-container: #45ac8b;
+  --color-on-primary-container: #003b2b;
+  --color-secondary: #50652a;
+  --color-error: #ba1a1a;
+  --color-on-background: #e0e8f0;
+}
+
+/* FIXED: Tailwind v4 Global Layout Width Constraint Utility Overrides */
+.max-w-sm, .sm\:max-w-sm { max-width: 24rem !important; }
+.max-w-md, .sm\:max-w-md { max-width: 28rem !important; }
+.max-w-xl, .sm\:max-w-xl { max-width: 36rem !important; }
+.max-w-2xl, .sm\:max-w-2xl { max-width: 42rem !important; }
+
+/* Form inputs styling fallbacks for strict cross-browser styling parity */
+.form-input, .form-select {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    border: 1px solid var(--color-outline-variant);
+    border-radius: 0.5rem;
+    background-color: var(--color-surface);
+    color: var(--color-on-background);
+    transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+/* Force consistent background even when filled */
+.form-input:-webkit-autofill,
+.form-input:-webkit-autofill:hover,
+.form-input:-webkit-autofill:focus,
+.form-select:-webkit-autofill,
+.form-select:-webkit-autofill:hover,
+.form-select:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0px 1000px var(--color-surface) inset !important;
+    -webkit-text-fill-color: var(--color-on-background) !important;
+    transition: background-color 5000s ease-in-out 0s;
+}
+input[type="date"]::-webkit-calendar-picker-indicator, 
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    filter: invert(0);
+}
+.dark input[type="date"]::-webkit-calendar-picker-indicator,
+.dark input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+}
+.form-input:focus, .form-select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px var(--color-primary-container);
+}

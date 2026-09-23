@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Admin Dashboard - Clinical Calm{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <h1 class="text-2xl font-bold text-on-surface">Administrator Control Panel</h1>
+
+    <!-- System Administration -->
+    <div class="bg-surface-principal p-6 rounded-lg shadow-sm border border-surface-container-highest">
+        <h2 class="text-lg font-bold text-on-surface mb-4">System Administration</h2>
+        <a href="{{ url_for('audit_logs.view_audit_logs') }}" class="inline-block bg-primary text-white font-semibold px-4 py-2 rounded-md hover:bg-opacity-90 transition shadow-sm">
+            Review System Audit Logs
+        </a>
+    </div>
+    
+    <!-- Emergency Preemption -->
+    <div class="bg-surface-principal p-6 rounded-lg shadow-sm border border-surface-container-highest">
+        <h2 class="text-lg font-bold text-error mb-4">Emergency Triage Preemption</h2>
+        <form action="{{ url_for('admin.trigger_preemption') }}" method="POST" class="flex gap-4">
+            <input type="hidden" name="confirm_override" value="true">
+            <select name="room_id" required class="px-3 py-2 bg-background border border-surface-container-highest rounded-md">
+                <option value="">Select Room</option>
+                {% for room in rooms %}
+                    <option value="{{ room.id }}">{{ room.name }}</option>
+                {% endfor %}
+            </select>
+            <select name="practitioner_id" required class="px-3 py-2 bg-background border border-surface-container-highest rounded-md">
+                <option value="">Select Practitioner</option>
+                {% for doc in practitioners %}
+                    <option value="{{ doc.id }}">{{ doc.name }}</option>
+                {% endfor %}
+            </select>
+            <input type="number" name="duration" placeholder="Duration (min)" value="60" class="px-3 py-2 bg-background border border-surface-container-highest rounded-md">
+            <button type="submit" class="bg-error text-white font-semibold px-4 py-2 rounded-md hover:bg-opacity-95 transition">Trigger Triage</button>
+        </form>
+    </div>
+
+    <!-- Room Management -->
+    <div class="bg-surface-principal p-6 rounded-lg shadow-sm border border-surface-container-highest">
+        <h2 class="text-lg font-bold text-on-surface mb-4">Clinic Room Status</h2>
+        <div class="grid grid-cols-4 gap-4">
+            {% for room in rooms %}
+            <div class="p-4 bg-surface-container-low rounded-md border {% if room.is_operational %}border-green-300{% else %}border-red-300{% endif %}">
+                <p class="font-bold text-sm">{{ room.name }}</p>
+                <p class="text-xs text-on-surface-variant mb-2">{{ room.department }}</p>
+                <form action="{{ url_for('admin.toggle_room', room_id=room.id) }}" method="POST">
+                    <input type="hidden" name="confirm_override" value="true">
+                    <button type="submit" class="text-xs font-semibold px-2 py-1 rounded {% if room.is_operational %}bg-red-500 text-white{% else %}bg-green-500 text-white{% endif %}">
+                        {{ 'Deactivate' if room.is_operational else 'Activate' }}
+                    </button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

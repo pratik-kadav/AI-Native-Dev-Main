@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Login</title>
+  <style>
+    body{ font-family: Inter, Arial, sans-serif; background:#f6f7fb; color:#111827; }
+    .card{ max-width:520px; margin:48px auto; background:#fff; padding:20px; border-radius:8px; box-shadow:0 6px 20px rgba(2,6,23,0.08); }
+    label{ display:block; margin:10px 0; }
+    input, select{ padding:8px; border-radius:6px; border:1px solid #e6eefc; width:100%; box-sizing:border-box }
+    button{ background:#0b5cff; color:white; padding:8px 12px; border-radius:6px; border:none }
+    .muted{ color:#6b7280; font-size:0.9rem }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Login (MVP)</h2>
+    <form method="post" action="{{ url_for('login') }}">
+      <label>User ID <input name="user_id" type="text" value="demo_user" /></label>
+      <label>Role
+        <select name="role" id="roleSelect">
+          <option value="reception">Reception</option>
+          <option value="doctor">Doctor</option>
+          <option value="admin">Admin</option>
+        </select>
+      </label>
+
+      <div id="doctorChooser" style="display:none;">
+        <label>Doctor account:
+          <select id="doctorSelect" name="doctor_id">
+            <option value="">-- choose doctor --</option>
+            {% for did, d in doctors.items() %}
+              <option value="{{ did }}">{{ d.name }} ({{ did }})</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="muted">When selecting a doctor account, the User ID field will be set to the doctor id for demo purposes.</div>
+      </div>
+
+      <div style="margin-top:12px;"><button type="submit">Sign in</button></div>
+    </form>
+    <p style="margin-top:12px"><a href="{{ url_for('index') }}">Back</a></p>
+  </div>
+
+  <script>
+    const roleSelect = document.getElementById('roleSelect');
+    const docChooser = document.getElementById('doctorChooser');
+    const userIdInput = document.querySelector('input[name="user_id"]');
+    const doctorSelect = document.getElementById('doctorSelect');
+    function updateChooser(){ if (roleSelect.value === 'doctor') docChooser.style.display = 'block'; else docChooser.style.display = 'none'; }
+    roleSelect.addEventListener('change', updateChooser);
+    // initialize visibility
+    updateChooser();
+    if (doctorSelect){
+      doctorSelect.addEventListener('change', function(){
+        if (doctorSelect.value) userIdInput.value = doctorSelect.value;
+      });
+    }
+  </script>
+</body>
+</html>

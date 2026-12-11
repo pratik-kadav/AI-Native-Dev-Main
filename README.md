@@ -18,10 +18,6 @@ Contains written specifications for tasks before implementation begins. Each spe
 
 Contains prompts used while working with AI-assisted development tools. These are kept for reference and traceability.
 
-### MISLED.md
+### docs/learning-notes.md
 
-Contains a running log of incorrect assumptions, misleading AI responses, mistakes, and lessons learned during development.
-
-### NOTES.md
-
-Contains observations, comparisons, training notes, and responses to learning activities completed during the training program.
+Contains the consolidated log of incorrect assumptions, misleading AI responses, mistakes, observations, and training notes (previously `MISLED.md` and `NOTES.md`).

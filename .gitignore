@@ -1,10 +1,27 @@
 .env
+.gemini/settings.json
+venv/
 
 # Python bytecode and cache files
 __pycache__/
+instance/
 *.pyc
 *.pyo
 *.pyd
 .pytest_cache/
+.coverage
+.mypy_cache/
+.ruff_cache/
+htmlcov/
 
 chroma_db
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# IDE / OS files:
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

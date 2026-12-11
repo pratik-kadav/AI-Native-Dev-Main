@@ -12,10 +12,12 @@ def normalize_postgres_url(db_url):
     return db_url
 
 def get_db_uri():
-    # 1. CI and Production always use DATABASE_URL.
-    # 2. If running locally and DATABASE_URL is empty, default to SQLite immediately to prevent hanging.
-    db_url = os.environ.get("DATABASE_URL") or 'sqlite:///:memory:'
-    return normalize_postgres_url(db_url)
+    # 1. Use TEST_DATABASE_URL if explicitly provided, or DATABASE_URL in CI.
+    # 2. Locally, default to in-memory SQLite so pytest never drops the dev PostgreSQL database.
+    db_url = os.environ.get("TEST_DATABASE_URL")
+    if not db_url and os.environ.get("CI"):
+        db_url = os.environ.get("DATABASE_URL")
+    return normalize_postgres_url(db_url or 'sqlite:///:memory:')
 
 # Ensure required env vars are set for Config validation
 os.environ['FLASK_SECRET_KEY'] = 'test-secret'

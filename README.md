@@ -1,23 +1,227 @@
-# Hospital Appointment Management Repository
+# Hospital Appointment Management System
 
-This repository contains my work for Stream B (AI-native development) using the Hospital Appointment Management domain.
+A Flask, SQLAlchemy, and PostgreSQL hospital appointment scheduling system supporting stateless token-based patient booking, role-based staff workflows (Receptionists, Practitioners, Administrators), tamper-evident audit logging, and Gemini AI triage/intent helpers.
 
-## Traceability Rule
+---
 
-Any code committed to this repository should be traceable to both the specification that defined the requirement and the prompt that was used while working with AI tools.
+## Architecture & Project Structure
 
-I believe this is important because a prompt alone does not fully explain how a feature was built. AI-generated output can change over time, even when the same prompt is used. Keeping the specification, prompt, and final committed implementation together makes it easier to review decisions, understand why something was built, and verify that the final result matches the original requirement.
+- **Backend:** Python 3.10+, Flask, Flask-SQLAlchemy, Flask-Migrate (Alembic), Flask-Login
+- **Database:** PostgreSQL (production/dev) with in-memory SQLite fallback for local unit tests
+- **Frontend:** Jinja2 server-side templates, Tailwind CSS (`static/dist/output.css`), and vanilla JS (`static/`)
+- **Security:** Hybrid authentication (session-based RBAC for staff, HMAC-signed tokens for patients), Fernet encryption for PHI fields (`PHI_ENCRYPTION_KEY`), and hash-chained `AuditLog` entries
 
-For this project, the specification also contains domain-specific rules that an AI model would not automatically know, such as avoiding double-booked appointments, managing doctor availability, and handling appointment status correctly. These requirements are part of what makes the software correct for the domain.
+### Directory Layout
 
-### specs/
+- `app/`: Core application package (`config.py`, `models.py`, `errors.py`, `exceptions.py`, `utils.py`, `routes/`, `validators/`, `services/`)
+- `templates/`: Jinja2 views grouped by role (`auth/`, `patient/`, `staff/`, `admin/`, `base.html`, `admin_audit_logs.html`)
+- `static/`: Frontend scripts and compiled Tailwind CSS (`dist/output.css`, `src/input.css`)
+- `migrations/`: Alembic database migration scripts
+- `tests/`: Automated pytest suite (`66` SQLite-compatible tests + `2` PostgreSQL concurrency/triage tests)
+- `scripts/`: Operational and CI scripts (`run_ci.sh`, `reboot_db.sh`, `smoke_test.py`, `doc_consistency_checker.py`)
+- `adr/`, `specs/`, `prompts/`, `docs/`, `verifications/`: Traceability records, ADRs, specs/prompts archives, audit archive, and learning notes
 
-Contains written specifications for tasks before implementation begins. Each specification describes the intended behaviour and requirements of a feature.
+### Services Layer (`app/services/`)
 
-### prompts/
+Business logic and transactional integrity live in `app/services/`, keeping `app/routes/` thin:
 
-Contains prompts used while working with AI-assisted development tools. These are kept for reference and traceability.
+| File | Responsibility |
+| :--- | :--- |
+| `booking_service.py` | Core booking rules, practitioner/patient overlap checks, and room allocation |
+| `appointment_service.py` | `AppointmentStateService` — appointment lifecycle transitions (confirm, cancel, reschedule, check-in, complete) and shared read-only lookups |
+| `patient_service.py` | Patient lookup and creation |
+| `dashboard_service.py` | Aggregated read queries for Practitioner, Receptionist, and Admin dashboards |
+| `audit_service.py` | Hash-chained `AuditLog` recording for sensitive actions |
+| `auth_service.py` | User authentication, password verification, and token handling |
+| `ai_service.py` | Gemini (`google-genai`) intent classification and appointment tool execution |
 
-### docs/learning-notes.md
+---
 
-Contains the consolidated log of incorrect assumptions, misleading AI responses, mistakes, observations, and training notes (previously `MISLED.md` and `NOTES.md`).
+## How to Everything
+
+### 1. First-Time Setup
+
+1. **Create & activate a virtual environment:**
+   - **PowerShell (Windows):**
+     ```powershell
+     python -m venv venv
+     .\venv\Scripts\Activate.ps1
+     ```
+   - **Git Bash (Windows):**
+     ```bash
+     source venv/Scripts/activate
+     ```
+   - **Linux / macOS:**
+     ```bash
+     python3 -m venv venv
+     source venv/bin/activate
+     ```
+
+2. **Install dependencies:**
+   ```bash
+   pip install -r requirements-dev.txt
+   ```
+
+3. **Configure `.env`** in the repository root (never commit `.env`):
+   ```env
+   FLASK_SECRET_KEY=your-flask-secret-key
+   PHI_ENCRYPTION_KEY=your-fernet-base64-key
+   DATABASE_URL=postgresql://postgres:yourpassword@localhost:5432/appointment_db
+   GEMINI_API_KEY=your-gemini-api-key
+   ```
+   Generate a valid `PHI_ENCRYPTION_KEY` if needed:
+   ```bash
+   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+   ```
+
+4. **Initialize & seed PostgreSQL:**
+   Ensure PostgreSQL is running and the `appointment_db` database exists, then run:
+   - **PowerShell:**
+     ```powershell
+     $env:FLASK_APP = "app.py"
+     .\venv\Scripts\python.exe -m flask db upgrade
+     .\venv\Scripts\python.exe -m flask seed
+     ```
+   - **Bash:**
+     ```bash
+     export FLASK_APP=app.py
+     python -m flask db upgrade
+     python -m flask seed
+     ```
+
+---
+
+### 2. Run the Web Application
+
+- **PowerShell:**
+  ```powershell
+  .\venv\Scripts\python.exe app.py
+  ```
+- **Bash:**
+  ```bash
+  python app.py
+  ```
+- Open `http://127.0.0.1:5000` in your browser.
+
+#### Key Routes
+| URL | Purpose |
+| :--- | :--- |
+| `/` | Patient portal & practitioner directory |
+| `/book` | Patient appointment booking form |
+| `/settings` | Patient theme/settings |
+| `/auth/login` | Staff login page |
+| `/staff/doctor` | Practitioner queue & chart view |
+| `/staff/reception` | Receptionist check-in, confirm, reschedule, cancel |
+| `/admin/dashboard` | Admin dashboard & room management |
+| `/admin/audit-logs` | Tamper-evident audit log viewer |
+
+#### Seeded Development Accounts (`flask seed`)
+| Role | Username | Password |
+| :--- | :--- | :--- |
+| Administrator | `admin` | `admin123` |
+| Receptionist | `receptionist` | `receptionist123` |
+| Practitioner | `doctor` | `doctor123` |
+
+---
+
+### 3. Run Tests
+
+`tests/conftest.py` defaults to **in-memory SQLite (`sqlite:///:memory:`)** locally so running `pytest` never touches or drops your dev PostgreSQL database.
+
+- **Run standard test suite (66 passed, 2 PostgreSQL-only skipped):**
+  - **PowerShell:**
+    ```powershell
+    $env:PYTHONPATH = "."
+    .\venv\Scripts\python.exe -m pytest tests -q
+    ```
+  - **Bash:**
+    ```bash
+    PYTHONPATH=. python -m pytest tests -q
+    ```
+
+- **Run ALL 68 tests (including PostgreSQL concurrency & atomic triage tests):**
+  Point `TEST_DATABASE_URL` at a **dedicated** test database (not your dev `appointment_db`, since `conftest.py` drops tables after each test):
+  - **PowerShell:**
+    ```powershell
+    $env:PYTHONPATH = "."
+    $env:TEST_DATABASE_URL = "postgresql://postgres:yourpassword@localhost:5432/appointment_test_db"
+    .\venv\Scripts\python.exe -m pytest tests -q
+    ```
+  - **Bash:**
+    ```bash
+    PYTHONPATH=. TEST_DATABASE_URL="postgresql://postgres:yourpassword@localhost:5432/appointment_test_db" python -m pytest tests -q
+    ```
+
+- **Run AI service end-to-end smoke test** (requires `GEMINI_API_KEY` and a migrated PostgreSQL DB):
+  ```bash
+  PYTHONPATH=. python scripts/smoke_test.py
+  ```
+
+---
+
+### 4. Run CI, Security & Quality Checks
+
+- **Fast security gate (Bandit + PHI exposure tests):**
+  ```bash
+  ./scripts/run_ci.sh --security-gate
+  ```
+- **Full local CI report (`mypy`, `pytest --cov`, `bandit`, `pylint`):**
+  ```bash
+  ./scripts/run_ci.sh
+  ```
+- **Verify documentation claims against code (`doc_consistency_checker.py`):**
+  ```bash
+  PYTHONPATH=. python scripts/doc_consistency_checker.py docs/audit-archive.md
+  ```
+
+---
+
+### 5. Reset / Reboot the Dev Database
+
+- **PowerShell:**
+  ```powershell
+  $env:FLASK_APP = "app.py"
+  .\venv\Scripts\python.exe -m flask db stamp base
+  .\venv\Scripts\python.exe -m flask db upgrade
+  .\venv\Scripts\python.exe -m flask seed
+  ```
+- **Linux / Bash (with local PostgreSQL socket):**
+  ```bash
+  ./scripts/reboot_db.sh
+  ```
+
+---
+
+### 6. Use Antigravity CLI (`agy`) with Repo API Key
+
+To keep your global `agy` on Google Login while using `GEMINI_API_KEY` from `.env` inside this repository:
+
+1. Ensure `.gemini/settings.json` (gitignored) contains:
+   ```json
+   {
+     "modelProvider": "gemini"
+   }
+   ```
+2. Launch `agy` with `.env` loaded and `--settings .gemini/settings.json`:
+   - **Git Bash:**
+     ```bash
+     set -a && source .env && set +a
+     agy --settings .gemini/settings.json
+     ```
+   - **PowerShell:**
+     ```powershell
+     Get-Content .env | ForEach-Object { if ($_ -match '^([^#=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($matches[1].Trim(), $matches[2].Trim(), 'Process') } }
+     agy --settings .gemini/settings.json
+     ```
+
+---
+
+## Traceability & Documentation
+
+- `specs/archive.md` & `specs/design-tokens.json`: Feature specifications and UI design tokens
+- `prompts/archive.md`: AI-assisted development prompts
+- `docs/audit-archive.md`: Consolidated verification reports, bug logs, and phase reflections
+- `docs/decision-framework.md`: Decision framework and reference audits
+- `docs/learning-notes.md`: Mistakes log and training observations (`MISLED.md` + `NOTES.md`)
+- `docs/resolving-conflicts.md`: Git merge/rebase conflict guide
+- `CONTRIBUTING.md`: Branching, review, and "make it fail" contribution standards

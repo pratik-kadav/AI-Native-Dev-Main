@@ -18,8 +18,7 @@ chroma_db
 .chroma_db/
 logs/
 pytest.ini
-docs/Work-Items-Phase1-2.pdf
-docs/Work-Items-Phase3-4.pdf
+docs/workitems/
 *.db
 *.sqlite
 *.sqlite3

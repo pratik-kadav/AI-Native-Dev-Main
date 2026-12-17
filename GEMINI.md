@@ -131,6 +131,26 @@ Never assume appointment lifecycle transitions without checking the defined stat
 
 ---
 
+## Implemented AI & Clinical Notes Features
+
+### Clinical Notes & Role-Scoped PHI Exposure
+- **Storage & Formatting:** `Appointment.clinical_notes_encrypted` stores Fernet-encrypted Markdown notes, writable/editable by `PRACTITIONER` users on `CHECKED_IN` and `COMPLETED` visits and rendered via the XSS-safe `clinical_markdown` Jinja filter (`app/utils.py`).
+- **Patient Visibility:** Patients view their formatted clinical notes on `/appointments/view/<token>`.
+- **Receptionist Redaction:** `CLINIC_RECEPTIONIST` receives `reason_for_visit`, `symptoms`, and `has_clinical_notes` (boolean only), displaying `"no clinical notes found"` or `"clinical note found, redacted for patient privacy"` without exposing note text; `CLINIC_ADMINISTRATOR` remains fully masked.
+
+### One-Time Clinical Note Simplification (Gemini)
+- **Endpoint & Caching:** `POST /api/v1/appointments/simplify` (token-protected) cleans the note (`clean_clinical_note_for_llm`), calls `AIService.simplify_clinical_note()`, and persists the validated JSON in `Appointment.simplified_notes_encrypted` (auto-cleared if `clinical_notes` is updated).
+- **Versioned Prompt & Contract:** Uses `prompts/app/summarize/summarize_v1.md` and configurable `GEMINI_SUMMARIZE_MODEL` (default `gemini-3.5-flash-lite`) with `response_mime_type="application/json"` and strict schema validation (`validate_simplified_note`: `plain_summary`, `key_takeaways`, `next_steps`, `terms_explained`).
+- **Testing Separation:** Offline tests (`.\venv\Scripts\python.exe -m pytest -q`) mock Gemini and exclude `tests/live/` via `pytest.ini` (`-m "not live"`). Live API tests run via `.\venv\Scripts\python.exe -m pytest tests/live -m live -v` and `.\venv\Scripts\python.exe scripts\eval_summarize.py`.
+
+### 3-Layer Audience-Aware RAG Assistant
+- **Floating Sidebar Widget:** Bottom-right **Ask Assistant** drawer (`templates/base.html`) available across patient and staff pages, scoped by viewer role (`patient`, `PRACTITIONER`, `CLINIC_RECEPTIONIST`, `CLINIC_ADMINISTRATOR`).
+- **Layer 1 — Static FAQs:** Backend-managed curated Q&As in `knowledge/faqs.json` served via `GET /api/v1/assistant/faqs` (zero API calls).
+- **Layer 2 — Semantic Q&A Cache:** `POST /api/v1/assistant/ask-cache` embeds cleaned queries (`clean_user_query`) with `GEMINI_EMBEDDING_MODEL` (`gemini-embedding-001`) and searches ChromaDB `qa_cache` scoped by `audience` and `policy_version` (`RAG_CACHE_THRESHOLD = 0.82`).
+- **Layer 3 — Grounded RAG (`Try with AI`):** `POST /api/v1/assistant/ask-ai` runs hybrid retrieval (`0.70 * cosine + 0.30 * keyword_overlap`) over `knowledge/*.md` policy docs and 7 filtered `app/` code files (`app/services/rag_chunker.py`, logged to `logs/rag_chunks.json`), calls `AIService.answer_with_rag()` using `prompts/app/rag/assistant_v1.md` and `GEMINI_RAG_MODEL`, validates citations (`validate_rag_answer`), logs retrieval to `logs/rag_retrieval.jsonl`, and writes verified answers back to `qa_cache`.
+
+---
+
 ## Expected Future Features
 
 Doctor availability management.

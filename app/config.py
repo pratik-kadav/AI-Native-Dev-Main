@@ -34,3 +34,10 @@ class Config:
     # Business Logic Constants
     LOCKOUT_HORIZON_HOURS = 2
     SLOT_DURATION_MINUTES = 30
+
+    # AI Model Configuration (B4.1.3: configurable, never hardcoded)
+    GEMINI_SUMMARIZE_MODEL = os.environ.get('GEMINI_SUMMARIZE_MODEL', 'gemini-3.5-flash-lite')
+    GEMINI_RAG_MODEL = os.environ.get('GEMINI_RAG_MODEL', 'gemini-3.5-flash-lite')
+    GEMINI_EMBEDDING_MODEL = os.environ.get('GEMINI_EMBEDDING_MODEL', 'gemini-embedding-001')
+    RAG_CACHE_THRESHOLD = float(os.environ.get('RAG_CACHE_THRESHOLD', '0.82'))
+    RAG_CHROMA_DIR = os.environ.get('RAG_CHROMA_DIR', os.path.join(os.path.dirname(os.path.dirname(__file__)), '.chroma_db'))

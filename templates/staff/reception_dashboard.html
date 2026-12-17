@@ -14,6 +14,7 @@
                     <th class="p-3 text-xs font-bold uppercase text-on-surface-variant">Patient</th>
                     <th class="p-3 text-xs font-bold uppercase text-on-surface-variant">Time</th>
                     <th class="p-3 text-xs font-bold uppercase text-on-surface-variant">Reason</th>
+                    <th class="p-3 text-xs font-bold uppercase text-on-surface-variant">Symptoms</th>
                     <th class="p-3 text-xs font-bold uppercase text-on-surface-variant">REQUESTED BY</th>
                     <th class="p-3 text-xs font-bold uppercase text-on-surface-variant">Actions</th>
                 </tr>
@@ -23,7 +24,8 @@
                 <tr class="border-b border-surface-container-highest">
                     <td class="p-3 text-sm">{{ apt['patient_name'] }}</td>
                     <td class="p-3 text-sm">{{ apt['start_time'].strftime('%H:%M') }}</td>
-                    <td class="p-3 text-sm">{{ apt['reason_for_visit'] }}</td>
+                    <td class="p-3 text-sm">{{ apt.get('reason_for_visit') or '-' }}</td>
+                    <td class="p-3 text-sm">{{ apt.get('symptoms') or '-' }}</td>
                     <td class="p-3 text-sm">
                         {% if apt['actor_role'] == 'CLINIC_ADMINISTRATOR' %}
                             <span class="px-2 py-1 text-xs font-semibold rounded bg-red-100 text-red-800">Admin</span>
@@ -55,6 +57,8 @@
                     <th class="p-3 text-xs font-bold uppercase text-on-surface-variant">Patient</th>
                     <th class="p-3 text-xs font-bold uppercase text-on-surface-variant">Time</th>
                     <th class="p-3 text-xs font-bold uppercase text-on-surface-variant">Status</th>
+                    <th class="p-3 text-xs font-bold uppercase text-on-surface-variant">Chief Complaint & Symptoms</th>
+                    <th class="p-3 text-xs font-bold uppercase text-on-surface-variant">Clinical Notes</th>
                     <th class="p-3 text-xs font-bold uppercase text-on-surface-variant">Room</th>
                     <th class="p-3 text-xs font-bold uppercase text-on-surface-variant">Actions</th>
                 </tr>
@@ -65,6 +69,13 @@
                     <td class="p-3 text-sm">{{ apt['patient_name'] }}</td>
                     <td class="p-3 text-sm">{{ apt['start_time'].strftime('%H:%M') }}</td>
                     <td class="p-3 text-sm font-semibold">{{ apt['status'] }}</td>
+                    <td class="p-3 text-sm">
+                        <div>{{ apt.get('reason_for_visit') or '-' }}</div>
+                        <div class="text-xs text-on-surface-variant">{{ apt.get('symptoms') or '-' }}</div>
+                    </td>
+                    <td class="p-3 text-xs italic text-on-surface-variant">
+                        {{ 'clinical note found, redacted for patient privacy' if apt.get('has_clinical_notes') else 'no clinical notes found' }}
+                    </td>
                     <td class="p-3 text-sm">{{ apt['room_name'] if apt['room_name'] else 'Unassigned' }}</td>
                     <td class="p-3 flex gap-2">
                         <!-- Check-In Action -->

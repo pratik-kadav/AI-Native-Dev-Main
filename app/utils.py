@@ -112,3 +112,94 @@ def require_role(allowed_roles):
             return f(*args, **kwargs)
         return decorated_function
     return decorator
+
+
+def _format_inline_markdown(line: str) -> str:
+    """Apply bold (**text**) and italic (*text*) formatting to already-escaped text."""
+    import re
+    line = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', line)
+    line = re.sub(r'(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)', r'<em>\1</em>', line)
+    return line
+
+
+def render_clinical_notes_html(text: str):
+    """
+    Safely render Markdown-formatted clinical notes into HTML.
+    Raw HTML is escaped via markupsafe.escape first to prevent XSS.
+    Supports #, ##, ### headings, **bold**, *italic*, -/* bullets, 1. numbered lists, and line breaks.
+    """
+    import re
+    from markupsafe import Markup, escape
+
+    if not text or not str(text).strip():
+        return Markup("")
+
+    normalized = str(text).replace('\r\n', '\n').replace('\r', '\n')
+    escaped = str(escape(normalized))
+
+    out = []
+    paragraph_lines = []
+    in_ul = False
+    in_ol = False
+
+    def flush_paragraph():
+        if paragraph_lines:
+            joined = '<br>'.join(_format_inline_markdown(l) for l in paragraph_lines)
+            out.append(f'<p class="cn-p">{joined}</p>')
+            paragraph_lines.clear()
+
+    def close_lists():
+        nonlocal in_ul, in_ol
+        if in_ul:
+            out.append('</ul>')
+            in_ul = False
+        if in_ol:
+            out.append('</ol>')
+            in_ol = False
+
+    for raw_line in escaped.split('\n'):
+        stripped = raw_line.strip()
+        if not stripped:
+            flush_paragraph()
+            close_lists()
+            continue
+
+        h_match = re.match(r'^(#{1,3})\s+(.+)$', stripped)
+        if h_match:
+            flush_paragraph()
+            close_lists()
+            level = len(h_match.group(1))
+            tag = f'h{level + 1}'
+            out.append(f'<{tag} class="cn-h{level}">{_format_inline_markdown(h_match.group(2))}</{tag}>')
+            continue
+
+        ul_match = re.match(r'^[-*]\s+(.+)$', stripped)
+        if ul_match:
+            flush_paragraph()
+            if in_ol:
+                out.append('</ol>')
+                in_ol = False
+            if not in_ul:
+                out.append('<ul class="cn-ul">')
+                in_ul = True
+            out.append(f'<li>{_format_inline_markdown(ul_match.group(1))}</li>')
+            continue
+
+        ol_match = re.match(r'^\d+\.\s+(.+)$', stripped)
+        if ol_match:
+            flush_paragraph()
+            if in_ul:
+                out.append('</ul>')
+                in_ul = False
+            if not in_ol:
+                out.append('<ol class="cn-ol">')
+                in_ol = True
+            out.append(f'<li>{_format_inline_markdown(ol_match.group(1))}</li>')
+            continue
+
+        close_lists()
+        paragraph_lines.append(stripped)
+
+    flush_paragraph()
+    close_lists()
+    return Markup('\n'.join(out))

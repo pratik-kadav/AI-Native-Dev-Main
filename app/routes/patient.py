@@ -71,10 +71,7 @@ def api_book():
             raise ValidationError("Invalid or missing practitioner", "The practitioner ID provided does not correspond to a valid practitioner.")
     
     # Service layer handles validation and raises exceptions automatically
-    try:
-        validated_data = AppointmentBookingSchema.validate(data)
-    except Exception as e:
-        raise ValidationError("Validation failed", str(e))
+    validated_data = AppointmentBookingSchema.validate(data)
     
     patient_id = PatientService.get_or_create_patient(
         validated_data['name'], validated_data['dob'], validated_data['contact_info']
@@ -147,3 +144,24 @@ def view_dashboard(token):
 def settings():
     theme = request.cookies.get('theme', 'light')
     return render_template('patient/settings.html', current_theme=theme)
+
+
+@patient_bp.route('/api/v1/appointments/simplify', methods=['POST'])
+@rate_limit(limit=10, window=60)
+@require_token
+def simplify_clinical_notes():
+    """One-time plain-language simplification of a patient's clinical notes."""
+    from app.models import db
+    from app.services.ai_service import AIService
+
+    apt = g.current_appointment
+    if not apt.clinical_notes or not str(apt.clinical_notes).strip():
+        raise ValidationError("No clinical notes available", "There are no clinical notes to simplify yet.")
+
+    if apt.simplified_notes:
+        return {"status": "success", "simplified": apt.simplified_notes, "cached": True}
+
+    simplified = AIService.simplify_clinical_note(apt.clinical_notes)
+    apt.simplified_notes = simplified
+    db.session.commit()
+    return {"status": "success", "simplified": simplified, "cached": False}

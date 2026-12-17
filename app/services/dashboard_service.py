@@ -45,7 +45,13 @@ class DashboardService:
         rooms = ClinicRoom.query.filter_by(is_operational=True).all()
         patients = Patient.query.order_by(Patient.name).all()
         practitioners = Practitioner.query.all()
-        return [AppointmentStateService._to_dto(apt) for apt in pending_appointments], [AppointmentStateService._to_dto(apt) for apt in active_appointments], rooms, patients, practitioners
+        return (
+            [AppointmentStateService._to_dto(apt, viewer_role='CLINIC_RECEPTIONIST') for apt in pending_appointments],
+            [AppointmentStateService._to_dto(apt, viewer_role='CLINIC_RECEPTIONIST') for apt in active_appointments],
+            rooms,
+            patients,
+            practitioners,
+        )
 
     @staticmethod
     def get_admin_dashboard_data():

@@ -18,3 +18,18 @@ For every new assertion or test, you must attempt to make it fail using the foll
 ## 3. Organizational Strategy
 - **New Functions**: Every new function must have its own dedicated test file (e.g., `app/services/new_feature.py` -> `tests/test_new_feature.py`).
 - **Scope**: Avoid massive, unmaintainable test files. Keep test logic scoped to the function or class under test to facilitate easier debugging and clearer coverage analysis.
+- **Live API Tests**: Tests that make real external API calls (such as Gemini) belong in `tests/live/` and must set `pytestmark = pytest.mark.live`. They are excluded from default `pytest` runs via `pytest.ini`.
+
+## 4. Running Tests (Offline vs. Live)
+- **Default offline suite (fast, mocked AI, runs in CI and locally):**
+  ```powershell
+  .\venv\Scripts\python.exe -m pytest -q
+  ```
+- **Live API tests only (calls real external APIs using `.env` keys):**
+  ```powershell
+  .\venv\Scripts\python.exe -m pytest tests/live -m live -v
+  ```
+- **Live prompt evaluation script (B3.2.3):**
+  ```powershell
+  .\venv\Scripts\python.exe scripts\eval_summarize.py
+  ```

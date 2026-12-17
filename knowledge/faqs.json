@@ -1,0 +1,135 @@
+{
+  "patient": [
+    {
+      "id": "faq_emergency",
+      "question": "What if there is a medical emergency?",
+      "answer": "You do not have to book a standard online appointment for an emergency. Emergencies are handled outside normal bookings via Emergency Triage Preemption (/admin/preempt), where an administrator immediately locks a room and practitioner (evicting standard slots if needed). Alert clinic staff immediately."
+    },
+    {
+      "id": "faq_book",
+      "question": "How do I book an appointment?",
+      "answer": "Go to the Book page (/book), select a practitioner, and enter your first name, last name, date of birth, email or 10-digit phone number, preferred date and time, reason for visit (at least 5 characters), and at least one symptom."
+    },
+    {
+      "id": "faq_pending_status",
+      "question": "What does PENDING_VERIFICATION mean after I book?",
+      "answer": "All self-booked appointments start as PENDING_VERIFICATION until clinic reception reviews and confirms your slot. Keep your private appointment link (/appointments/view/<token>) to check status updates."
+    },
+    {
+      "id": "faq_cancel_window",
+      "question": "When can I cancel my appointment online?",
+      "answer": "You can cancel from your appointment link (/appointments/view/<token>) only if your visit is more than 2 hours before the scheduled start time and is not already Checked In, Completed, or Cancelled."
+    },
+    {
+      "id": "faq_cancel_lockout",
+      "question": "Why is the Cancel Appointment button missing within 2 hours of my visit?",
+      "answer": "Self-service cancellation is locked within 2 hours of your appointment start time (the 2-hour lockout rule). Please contact clinic reception directly if you need to cancel last minute."
+    },
+    {
+      "id": "faq_reschedule",
+      "question": "How do I respond if the clinic proposes a new appointment time?",
+      "answer": "When your status is PROPOSED_RESCHEDULE, open your appointment link (/appointments/view/<token>) to review the new proposed time and click Accept Reschedule or decline."
+    },
+    {
+      "id": "faq_clinical_notes",
+      "question": "Where can I read my doctor's clinical notes?",
+      "answer": "Open your private appointment link (/appointments/view/<token>). Your doctor's formatted clinical notes appear in the Clinical Notes section once recorded."
+    },
+    {
+      "id": "faq_simplify_notes",
+      "question": "How does the Simplify Notes button work?",
+      "answer": "On /appointments/view/<token>, clicking Simplify Notes generates a calm, plain-language summary (Plain Summary, Key Takeaways, Next Steps, and Medical Terms) once per note version and saves it so refreshing does not re-run AI."
+    }
+  ],
+  "CLINIC_RECEPTIONIST": [
+    {
+      "id": "faq_rec_triage",
+      "question": "How do I confirm, reschedule, or cancel a pending appointment?",
+      "answer": "Open the Reception Ledger (/staff/reception) under Appointment Requests to Confirm, Propose Reschedule, or Cancel PENDING_VERIFICATION bookings."
+    },
+    {
+      "id": "faq_rec_checkin",
+      "question": "How do I check in a patient and assign a room?",
+      "answer": "In Today's Patient Queue on /staff/reception, select an operational ClinicRoom from the dropdown for a SCHEDULED or CONFIRMED patient and click Check In."
+    },
+    {
+      "id": "faq_rec_double_book",
+      "question": "Can two appointments share the same doctor or room at the same time?",
+      "answer": "No. The system enforces strict conflict checks preventing double-booking of a practitioner, a clinic room, or a patient in overlapping 30-minute time slots."
+    },
+    {
+      "id": "faq_rec_notes_redacted",
+      "question": "Why are clinical notes hidden on the receptionist dashboard and chart view?",
+      "answer": "For patient privacy, receptionists see the chief complaint and reported symptoms, while clinical note text is blocked and shown as 'no clinical notes found' or 'clinical note found, redacted for patient privacy'."
+    },
+    {
+      "id": "faq_rec_patient_book",
+      "question": "What information is required when a patient self-books?",
+      "answer": "Patients must provide first name, last name, DOB, valid email or 10-digit phone, start time, reason for visit (5+ characters), practitioner, and at least one symptom tag or text."
+    },
+    {
+      "id": "faq_rec_emergency",
+      "question": "What should I tell a patient experiencing an emergency?",
+      "answer": "Patients do not need a standard online booking for an emergency. Coordinate immediately with a clinic administrator to trigger Emergency Triage Preemption (/admin/preempt), which locks a room and practitioner right away."
+    }
+  ],
+  "PRACTITIONER": [
+    {
+      "id": "faq_doc_queue",
+      "question": "Where do I view my daily patients and calendar?",
+      "answer": "Open the Doctor Dashboard (/staff/doctor) to see today's active queue, recent completed visits, and your schedule fed by /staff/api/v1/practitioner/calendar-feed."
+    },
+    {
+      "id": "faq_doc_chart",
+      "question": "How do I write and format clinical notes?",
+      "answer": "Click into a patient's chart (/staff/doctor/charts/<id>). You can use # headings, **bold**, *italic*, - bullet lists, and 1. numbered lists with the formatting toolbar and Write/Preview toggle."
+    },
+    {
+      "id": "faq_doc_complete",
+      "question": "Which appointment statuses allow saving or updating clinical notes?",
+      "answer": "Practitioners can save clinical notes on CHECKED_IN visits (which transitions the visit to COMPLETED) and update notes on already COMPLETED visits."
+    },
+    {
+      "id": "faq_doc_simplify_sync",
+      "question": "What happens to a patient's simplified summary if I edit clinical notes?",
+      "answer": "Updating clinical_notes automatically clears the cached simplified summary so the patient can regenerate an accurate summary matching your updated note."
+    },
+    {
+      "id": "faq_doc_lockout",
+      "question": "Can patients cancel their own appointment right before the visit?",
+      "answer": "No. Patients are blocked from self-cancelling within 2 hours of start_time or once the appointment is CHECKED_IN, COMPLETED, or CANCELLED."
+    }
+  ],
+  "CLINIC_ADMINISTRATOR": [
+    {
+      "id": "faq_admin_dash",
+      "question": "What can clinic administrators manage on /admin/dashboard?",
+      "answer": "Administrators manage clinic rooms (including operational status), practitioners, and system-wide appointment oversight without viewing clinical PHI."
+    },
+    {
+      "id": "faq_admin_rooms",
+      "question": "What happens if a clinic room is marked non-operational?",
+      "answer": "Non-operational rooms cannot be assigned to patients during check-in on the reception queue."
+    },
+    {
+      "id": "faq_admin_audit",
+      "question": "How does the cryptographic audit ledger work?",
+      "answer": "Every appointment transition writes an AuditLog entry on /admin/audit-logs that is SHA-256 hash-chained to the previous entry via parent_hash with patient names redacted."
+    },
+    {
+      "id": "faq_admin_phi",
+      "question": "Why are reason for visit, symptoms, and clinical notes hidden from admins?",
+      "answer": "To enforce role-scoped PHI minimization, CLINIC_ADMINISTRATOR DTOs mask reason_for_visit, symptoms, and clinical_notes."
+    },
+    {
+      "id": "faq_admin_preempt",
+      "question": "How does Emergency Triage Preemption work?",
+      "answer": "On /admin/dashboard (POST /admin/preempt with confirm_override=true), an administrator can lock a room and practitioner for an immediate emergency arrival, automatically marking overlapping standard bookings as BUMPED."
+    },
+    {
+      "id": "faq_admin_status",
+      "question": "What are the valid appointment statuses in the system?",
+      "answer": "Appointments use PENDING_VERIFICATION, SCHEDULED, CONFIRMED, CHECKED_IN, COMPLETED, BUMPED, CANCELLED, and PROPOSED_RESCHEDULE."
+    }
+  ]
+}

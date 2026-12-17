@@ -20,6 +20,15 @@
         .dark {
             color-scheme: dark;
         }
+        .clinical-notes-body .cn-h1 { font-size: 1.125rem; font-weight: 700; margin: 0.6rem 0 0.35rem; }
+        .clinical-notes-body .cn-h2 { font-size: 1rem; font-weight: 700; margin: 0.5rem 0 0.3rem; }
+        .clinical-notes-body .cn-h3 { font-size: 0.925rem; font-weight: 600; margin: 0.4rem 0 0.25rem; }
+        .clinical-notes-body .cn-p { margin: 0.35rem 0; line-height: 1.55; }
+        .clinical-notes-body .cn-ul { list-style-type: disc; padding-left: 1.35rem; margin: 0.35rem 0; }
+        .clinical-notes-body .cn-ol { list-style-type: decimal; padding-left: 1.35rem; margin: 0.35rem 0; }
+        .clinical-notes-body li { margin: 0.15rem 0; line-height: 1.5; }
+        .clinical-notes-body > :first-child { margin-top: 0; }
+        .clinical-notes-body > :last-child { margin-bottom: 0; }
     </style>
 </head>
 <body class="bg-background text-on-surface flex flex-col min-h-full"> 
@@ -97,6 +106,177 @@
             <p class="text-xs text-on-surface-variant font-semibold">Security Protocol Status: ACTIVE</p>
         </div>
     </footer>
+
+    <!-- Floating Assistant Trigger (Bottom-Right) -->
+    <button type="button" id="cc-assistant-fab" onclick="toggleAssistantSidebar(true)"
+            aria-label="Open Help Assistant"
+            style="position: fixed; bottom: 20px; right: 20px; z-index: 40;"
+            class="bg-primary text-white font-semibold text-sm px-4 py-3 rounded-full shadow-lg hover:bg-opacity-90 transition flex items-center gap-2">
+        <span>Ask Assistant</span>
+    </button>
+
+    <!-- Right Sidebar Drawer -->
+    <aside id="cc-assistant-sidebar"
+           style="position: fixed; top: 0; right: 0; height: 100vh; width: 380px; max-width: 100vw; z-index: 50; display: none; flex-direction: column;"
+           class="bg-surface-principal border-l border-surface-container-highest shadow-2xl">
+        <div class="p-4 border-b border-surface-container-highest flex items-center justify-between">
+            <div>
+                <h2 class="text-sm font-bold text-on-surface">Clinical Calm Assistant</h2>
+                <p id="cc-assistant-audience" class="text-[10px] font-semibold uppercase text-primary"></p>
+            </div>
+            <button type="button" onclick="toggleAssistantSidebar(false)" class="text-xs text-on-surface-variant hover:text-on-surface px-2 py-1 rounded border border-surface-container-highest">
+                Close
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-4 text-sm">
+            <!-- Layer 1: Curated FAQs -->
+            <div>
+                <p class="text-[10px] font-bold uppercase text-primary mb-2">Quick FAQs</p>
+                <div id="cc-faq-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; padding-right: 2px;"></div>
+            </div>
+
+            <!-- Active Answer / Conversation Area -->
+            <div id="cc-assistant-response" class="hidden p-3 rounded-md bg-surface-container-low border border-surface-container-highest space-y-2"></div>
+        </div>
+
+        <!-- Layer 2: Question Input -> Semantic Cache -> Layer 3: Try with AI -->
+        <form onsubmit="event.preventDefault(); askAssistantCache();" class="p-4 border-t border-surface-container-highest space-y-2 bg-background">
+            <label for="cc-assistant-input" class="block text-xs font-semibold text-on-surface">Not in the FAQs? Ask a question</label>
+            <div class="flex gap-2">
+                <input id="cc-assistant-input" type="text" placeholder="Type your question..." class="form-input flex-1 text-sm px-3 py-2 border border-surface-container-highest rounded-md bg-surface-principal text-on-surface">
+                <button type="submit" id="cc-cache-btn" class="bg-primary text-white text-xs font-semibold px-3 py-2 rounded-md hover:bg-opacity-90 transition">
+                    Search
+                </button>
+            </div>
+        </form>
+    </aside>
+
+    <script>
+        let _ccFaqsLoaded = false;
+        let _ccFaqs = [];
+        let _ccLastQuestion = '';
+
+        function ccEsc(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function toggleAssistantSidebar(open) {
+            const sb = document.getElementById('cc-assistant-sidebar');
+            if (!sb) return;
+            sb.style.display = open ? 'flex' : 'none';
+            if (open && !_ccFaqsLoaded) {
+                loadAssistantFaqs();
+            }
+        }
+
+        async function loadAssistantFaqs() {
+            const list = document.getElementById('cc-faq-list');
+            const badge = document.getElementById('cc-assistant-audience');
+            try {
+                const res = await fetch('/api/v1/assistant/faqs');
+                const data = await res.json();
+                if (data.audience && badge) badge.textContent = data.audience.replace('_', ' ');
+                if (Array.isArray(data.faqs) && list) {
+                    _ccFaqs = data.faqs;
+                    list.innerHTML = _ccFaqs.map((faq, idx) =>
+                        `<button type="button" onclick="showFaqAnswerByIndex(${idx})" ` +
+                        `style="display: block; width: 100%; text-align: left; padding: 10px 12px; border-radius: 6px; line-height: 1.4; cursor: pointer;" ` +
+                        `class="text-xs border border-surface-container-highest bg-surface-container-low hover:border-primary transition text-on-surface">` +
+                        `${ccEsc(faq.question)}</button>`
+                    ).join('');
+                    _ccFaqsLoaded = true;
+                }
+            } catch (e) {
+                if (list) list.innerHTML = '<p class="text-xs text-on-surface-variant">Unable to load FAQs.</p>';
+            }
+        }
+
+        function showFaqAnswerByIndex(idx) {
+            const faq = _ccFaqs[idx];
+            if (!faq) return;
+            const box = document.getElementById('cc-assistant-response');
+            if (!box) return;
+            box.classList.remove('hidden');
+            box.innerHTML = `<p class="text-[10px] font-bold uppercase text-primary">FAQ Answer</p>` +
+                `<p class="text-xs font-semibold text-on-surface">${ccEsc(faq.question)}</p>` +
+                `<p class="text-sm text-on-surface leading-relaxed">${ccEsc(faq.answer)}</p>`;
+        }
+
+        async function askAssistantCache() {
+            const input = document.getElementById('cc-assistant-input');
+            const btn = document.getElementById('cc-cache-btn');
+            const box = document.getElementById('cc-assistant-response');
+            const q = (input ? input.value : '').trim();
+            if (!q || !box) return;
+
+            _ccLastQuestion = q;
+            btn.disabled = true;
+            btn.textContent = 'Searching...';
+            box.classList.remove('hidden');
+            box.innerHTML = '<p class="text-xs text-on-surface-variant">Searching cached answers...</p>';
+
+            try {
+                const res = await fetch('/api/v1/assistant/ask-cache', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: q })
+                });
+                const data = await res.json();
+                if (!res.ok || data.status === 'error') {
+                    box.innerHTML = `<p class="text-xs text-error">${ccEsc(data.user_message || data.message || 'Search failed.')}</p>`;
+                } else if (data.hit) {
+                    box.innerHTML =
+                        `<p class="text-[10px] font-bold uppercase text-primary">Cached Answer (Match ${(data.similarity * 100).toFixed(0)}%)</p>` +
+                        `<p class="text-xs text-on-surface-variant italic">Matched: "${ccEsc(data.cached_question)}"</p>` +
+                        `<p class="text-sm text-on-surface leading-relaxed">${ccEsc(data.answer)}</p>` +
+                        `<button type="button" onclick="askAssistantAI()" class="mt-2 w-full text-xs font-semibold py-1.5 px-3 rounded border border-primary text-primary hover:bg-primary hover:text-white transition">Didn't help? Try with AI</button>`;
+                } else {
+                    box.innerHTML =
+                        `<p class="text-xs text-on-surface-variant">No close match found in cached answers.</p>` +
+                        `<button type="button" onclick="askAssistantAI()" class="mt-2 w-full text-xs font-semibold py-2 px-3 rounded bg-primary text-white hover:bg-opacity-90 transition">Try with AI</button>`;
+                }
+            } catch (e) {
+                box.innerHTML = `<p class="text-xs text-error">Network error while searching cache.</p>`;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Search';
+            }
+        }
+
+        async function askAssistantAI() {
+            const box = document.getElementById('cc-assistant-response');
+            if (!box || !_ccLastQuestion) return;
+            box.innerHTML = '<p class="text-xs text-on-surface-variant">Retrieving clinic policies & generating grounded answer...</p>';
+
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 45000);
+            try {
+                const res = await fetch('/api/v1/assistant/ask-ai', {
+                    method: 'POST',
+                    signal: controller.signal,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: _ccLastQuestion })
+                });
+                clearTimeout(timer);
+                const data = await res.json();
+                if (!res.ok || data.status === 'error') {
+                    box.innerHTML = `<p class="text-xs text-error">${ccEsc(data.user_message || data.message || 'Unable to reach AI assistant.')}</p>`;
+                    return;
+                }
+                const sources = Array.isArray(data.cited_chunk_ids) && data.cited_chunk_ids.length
+                    ? `<p class="text-[10px] text-on-surface-variant mt-1">Sources: ${data.cited_chunk_ids.map(ccEsc).join(', ')}</p>`
+                    : '';
+                box.innerHTML =
+                    `<p class="text-[10px] font-bold uppercase text-primary">AI Policy Answer</p>` +
+                    `<p class="text-sm text-on-surface leading-relaxed">${ccEsc(data.answer)}</p>` +
+                    sources;
+            } catch (e) {
+                clearTimeout(timer);
+                box.innerHTML = `<p class="text-xs text-error">${e.name === 'AbortError' ? 'Request timed out. Please try again.' : 'Unable to reach AI assistant.'}</p>`;
+            }
+        }
+    </script>
 
 </body>
 </html>

@@ -97,6 +97,7 @@ class Appointment(db.Model):
     reason_for_visit_encrypted = db.Column(db.Text, nullable=True)
     symptoms_encrypted = db.Column(db.Text, nullable=True)
     clinical_notes_encrypted = db.Column(db.Text, nullable=True)
+    simplified_notes_encrypted = db.Column(db.Text, nullable=True)
     
     # Seamless properties for PHI field handling
     @property
@@ -122,6 +123,28 @@ class Appointment(db.Model):
     @clinical_notes.setter
     def clinical_notes(self, value):
         self.clinical_notes_encrypted = encrypt_phi(value)
+        # Invalidate cached simplified summary whenever the source clinical note changes
+        self.simplified_notes_encrypted = None
+
+    @property
+    def simplified_notes(self):
+        import json
+        raw = decrypt_phi(self.simplified_notes_encrypted)
+        if not raw:
+            return None
+        try:
+            return json.loads(raw)
+        except ValueError:
+            return None
+
+    @simplified_notes.setter
+    def simplified_notes(self, value):
+        import json
+        if value is None:
+            self.simplified_notes_encrypted = None
+        else:
+            payload = value if isinstance(value, str) else json.dumps(value)
+            self.simplified_notes_encrypted = encrypt_phi(payload)
 
 
 class AuditLog(db.Model):

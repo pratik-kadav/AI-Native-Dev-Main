@@ -19,7 +19,123 @@
                 <p class="text-[10px] font-bold text-primary uppercase">Reason</p>
                 <p class="text-sm text-on-surface font-semibold">{{ apt['reason_for_visit'] }}</p>
             </div>
+            <div class="bg-surface-container-low p-4 rounded-md col-span-2">
+                <div class="flex items-center justify-between mb-1">
+                    <p class="text-[10px] font-bold text-primary uppercase">Clinical Notes</p>
+                    {% if apt.clinical_notes and not apt.simplified_notes %}
+                        <button type="button" id="simplify-btn" onclick="simplifyClinicalNotes()" class="text-xs bg-primary text-white font-semibold px-3 py-1 rounded hover:bg-opacity-90 transition">
+                            Simplify Notes
+                        </button>
+                    {% endif %}
+                </div>
+                {% if apt.clinical_notes %}
+                    <div class="text-sm text-on-surface clinical-notes-body">{{ apt.clinical_notes | clinical_markdown }}</div>
+
+                    <div id="simplify-error" class="hidden mt-3 p-3 rounded bg-error-container text-on-error-container text-xs"></div>
+
+                    {% if apt.simplified_notes %}
+                    <div id="simplified-notes-card" class="mt-4 p-4 rounded-md bg-surface-principal border border-primary/30 border-l-4 border-l-primary shadow-sm clinical-notes-body text-sm text-on-surface">
+                        <p class="text-[10px] font-bold text-primary uppercase tracking-wide mb-2">Plain-Language Summary</p>
+
+                        <h3 class="cn-h2 text-primary">Plain Summary</h3>
+                        <p class="cn-p">{{ apt.simplified_notes.get('plain_summary', '') }}</p>
+
+                        {% if apt.simplified_notes.get('key_takeaways') %}
+                        <h3 class="cn-h2 text-primary">Key Takeaways</h3>
+                        <ul class="cn-ul">
+                            {% for item in apt.simplified_notes.get('key_takeaways', []) %}
+                                <li>{{ item }}</li>
+                            {% endfor %}
+                        </ul>
+                        {% endif %}
+
+                        {% if apt.simplified_notes.get('next_steps') %}
+                        <h3 class="cn-h2 text-primary">Next Steps</h3>
+                        <ul class="cn-ul">
+                            {% for item in apt.simplified_notes.get('next_steps', []) %}
+                                <li>{{ item }}</li>
+                            {% endfor %}
+                        </ul>
+                        {% endif %}
+
+                        {% if apt.simplified_notes.get('terms_explained') %}
+                        <div class="mt-3 pt-2.5 border-t border-surface-container-highest text-xs text-on-surface-variant">
+                            <p class="font-semibold uppercase tracking-wide text-[10px] mb-1">Medical Terms</p>
+                            <ul class="cn-ul text-xs space-y-0.5">
+                                {% for entry in apt.simplified_notes.get('terms_explained', []) %}
+                                    <li><strong>{{ entry.get('term', '') }}:</strong> {{ entry.get('plain_meaning', '') }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <div id="simplified-notes-card" class="hidden mt-4 p-4 rounded-md bg-surface-principal border border-primary/30 border-l-4 border-l-primary shadow-sm clinical-notes-body text-sm text-on-surface"></div>
+                    {% endif %}
+                {% else %}
+                    <p class="text-sm text-on-surface">No clinical notes recorded yet.</p>
+                {% endif %}
+            </div>
         </div>
+        {% if apt.clinical_notes and not apt.simplified_notes %}
+        <script src="/static/api.js"></script>
+        <script>
+            function escapeHtmlSafe(str) {
+                return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            }
+
+            async function simplifyClinicalNotes() {
+                const btn = document.getElementById('simplify-btn');
+                const errBox = document.getElementById('simplify-error');
+                const card = document.getElementById('simplified-notes-card');
+                if (!btn || !card) return;
+
+                errBox.classList.add('hidden');
+                errBox.textContent = '';
+                btn.disabled = true;
+                btn.textContent = 'Simplifying...';
+
+                const res = await apiFetch('/api/v1/appointments/simplify', {
+                    method: 'POST',
+                    timeout: 45000,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token: '{{ token }}' })
+                });
+
+                if (res.status !== 'success' || !res.simplified) {
+                    btn.disabled = false;
+                    btn.textContent = 'Simplify Notes';
+                    errBox.textContent = res.user_message || res.message || 'Unable to simplify right now. Your original clinical notes are shown above.';
+                    errBox.classList.remove('hidden');
+                    return;
+                }
+
+                const s = res.simplified;
+                let html = '<p class="text-[10px] font-bold text-primary uppercase tracking-wide mb-2">Plain-Language Summary</p>';
+                html += '<h3 class="cn-h2 text-primary">Plain Summary</h3>';
+                html += `<p class="cn-p">${escapeHtmlSafe(s.plain_summary)}</p>`;
+                if (Array.isArray(s.key_takeaways) && s.key_takeaways.length) {
+                    html += '<h3 class="cn-h2 text-primary">Key Takeaways</h3><ul class="cn-ul">' +
+                        s.key_takeaways.map(item => `<li>${escapeHtmlSafe(item)}</li>`).join('') + '</ul>';
+                }
+                if (Array.isArray(s.next_steps) && s.next_steps.length) {
+                    html += '<h3 class="cn-h2 text-primary">Next Steps</h3><ul class="cn-ul">' +
+                        s.next_steps.map(item => `<li>${escapeHtmlSafe(item)}</li>`).join('') + '</ul>';
+                }
+                if (Array.isArray(s.terms_explained) && s.terms_explained.length) {
+                    html += '<div class="mt-3 pt-2.5 border-t border-surface-container-highest text-xs text-on-surface-variant">' +
+                        '<p class="font-semibold uppercase tracking-wide text-[10px] mb-1">Medical Terms</p>' +
+                        '<ul class="cn-ul text-xs space-y-0.5">' +
+                        s.terms_explained.map(t => `<li><strong>${escapeHtmlSafe(t.term)}:</strong> ${escapeHtmlSafe(t.plain_meaning)}</li>`).join('') +
+                        '</ul></div>';
+                }
+
+                card.innerHTML = html;
+                card.classList.remove('hidden');
+                btn.remove();
+            }
+        </script>
+        {% endif %}
         
         <div class="border-t border-surface-container-highest pt-6">
             <p class="text-sm font-semibold text-on-surface mb-2">Status: 

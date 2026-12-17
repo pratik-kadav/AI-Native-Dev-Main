@@ -14,6 +14,8 @@ class AppointmentBookingSchema:
         Validates and sanitizes raw input data for appointment booking.
         Returns a sanitized dict or raises ValidationError containing a dict of field errors.
         """
+        if not isinstance(data, dict):
+            data = {}
         errors = {}
         
         # Required fields (middle_name is explicitly NOT required)
@@ -60,8 +62,11 @@ class AppointmentBookingSchema:
         time_str = data.get('start_time')
         if time_str:
             try:
-                # 1. Parse into a datetime object
-                dt = datetime.fromisoformat(time_str)
+                # 1. Parse into a datetime object (support trailing 'Z' on Python < 3.11)
+                normalized_time = time_str.strip()
+                if normalized_time.endswith('Z'):
+                    normalized_time = normalized_time[:-1] + '+00:00'
+                dt = datetime.fromisoformat(normalized_time)
                 
                 # 2. Ensure it's offset-aware (if not, assume UTC as per project standard)
                 if dt.tzinfo is None:

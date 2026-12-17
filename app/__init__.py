@@ -31,6 +31,10 @@ def create_app(config_class=Config):
     
     # Register Error Handlers
     register_error_handlers(app)
+
+    # Register Jinja Filters
+    from app.utils import render_clinical_notes_html
+    app.jinja_env.filters['clinical_markdown'] = render_clinical_notes_html
     
     # Register Blueprints
     from app.routes.auth import auth_bp
@@ -38,12 +42,14 @@ def create_app(config_class=Config):
     from app.routes.staff import staff_bp
     from app.routes.admin import admin_bp
     from app.routes.admin_audit_logs import audit_logs_bp
+    from app.routes.assistant import assistant_bp
     
     app.register_blueprint(auth_bp, url_prefix='/auth')
     app.register_blueprint(patient_bp)
     app.register_blueprint(staff_bp, url_prefix='/staff')
     app.register_blueprint(admin_bp, url_prefix='/admin')
     app.register_blueprint(audit_logs_bp)
+    app.register_blueprint(assistant_bp)
     
     # Register CLI Commands
     @app.cli.command("seed")

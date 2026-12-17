@@ -17,8 +17,9 @@ A Flask, SQLAlchemy, and PostgreSQL hospital appointment scheduling system suppo
 - `templates/`: Jinja2 views grouped by role (`auth/`, `patient/`, `staff/`, `admin/`, `base.html`, `admin_audit_logs.html`)
 - `static/`: Frontend scripts and compiled Tailwind CSS (`dist/output.css`, `src/input.css`)
 - `migrations/`: Alembic database migration scripts
-- `tests/`: Automated pytest suite (`66` SQLite-compatible tests + `2` PostgreSQL concurrency/triage tests)
-- `scripts/`: Operational and CI scripts (`run_ci.sh`, `reboot_db.sh`, `smoke_test.py`, `doc_consistency_checker.py`)
+- `tests/`: Automated pytest suite (`77` offline SQLite tests, `2` PostgreSQL-only skipped locally, `3` live API tests in `tests/live/` deselected by default)
+- `knowledge/`: Curated backend FAQs (`faqs.json`) and audience-scoped policy Markdown docs for RAG
+- `scripts/`: Operational, evaluation, and CI scripts (`run_ci.sh`, `reboot_db.sh`, `smoke_test.py`, `eval_summarize.py`, `doc_consistency_checker.py`)
 - `adr/`, `specs/`, `prompts/`, `docs/`, `verifications/`: Traceability records, ADRs, specs/prompts archives, audit archive, and learning notes
 
 ### Services Layer (`app/services/`)
@@ -33,7 +34,9 @@ Business logic and transactional integrity live in `app/services/`, keeping `app
 | `dashboard_service.py` | Aggregated read queries for Practitioner, Receptionist, and Admin dashboards |
 | `audit_service.py` | Hash-chained `AuditLog` recording for sensitive actions |
 | `auth_service.py` | User authentication, password verification, and token handling |
-| `ai_service.py` | Gemini (`google-genai`) intent classification and appointment tool execution |
+| `ai_service.py` | Gemini (`google-genai`) intent classification, clinical note simplification (`simplify_clinical_note`), and grounded RAG (`answer_with_rag`) |
+| `rag_chunker.py` | Boundary-aware chunker for `knowledge/*.md` policies and 7 safe `app/` code files, plus `knowledge/faqs.json` loader |
+| `rag_service.py` | ChromaDB + NumPy hybrid retriever, audience- & version-scoped semantic Q&A cache, and JSONL retrieval logging |
 
 ---
 
@@ -112,8 +115,10 @@ Business logic and transactional integrity live in `app/services/`, keeping `app
 | `/auth/login` | Staff login page |
 | `/staff/doctor` | Practitioner queue & chart view |
 | `/staff/reception` | Receptionist check-in, confirm, reschedule, cancel |
-| `/admin/dashboard` | Admin dashboard & room management |
+| `/admin/dashboard` | Admin dashboard, room management, and Emergency Triage Preemption (`/admin/preempt`) |
 | `/admin/audit-logs` | Tamper-evident audit log viewer |
+| `/api/v1/appointments/simplify` | One-time Gemini plain-language clinical note simplification (cached per note version) |
+| `/api/v1/assistant/*` | 3-layer Assistant & RAG endpoints (`/faqs`, `/ask-cache`, `/ask-ai`) for the floating sidebar |
 
 #### Seeded Development Accounts (`flask seed`)
 | Role | Username | Password |
@@ -128,16 +133,22 @@ Business logic and transactional integrity live in `app/services/`, keeping `app
 
 `tests/conftest.py` defaults to **in-memory SQLite (`sqlite:///:memory:`)** locally so running `pytest` never touches or drops your dev PostgreSQL database.
 
-- **Run standard test suite (66 passed, 2 PostgreSQL-only skipped):**
+- **Run standard offline test suite (77 passed, 2 PostgreSQL-only skipped, 3 live deselected):**
   - **PowerShell:**
     ```powershell
     $env:PYTHONPATH = "."
-    .\venv\Scripts\python.exe -m pytest tests -q
+    .\venv\Scripts\python.exe -m pytest -q
     ```
   - **Bash:**
     ```bash
-    PYTHONPATH=. python -m pytest tests -q
+    PYTHONPATH=. python -m pytest -q
     ```
+
+- **Run live Gemini API tests & prompt evaluation (requires `GEMINI_API_KEY`):**
+  ```powershell
+  .\venv\Scripts\python.exe -m pytest tests/live -m live -v
+  .\venv\Scripts\python.exe scripts/eval_summarize.py
+  ```
 
 - **Run ALL 68 tests (including PostgreSQL concurrency & atomic triage tests):**
   Point `TEST_DATABASE_URL` at a **dedicated** test database (not your dev `appointment_db`, since `conftest.py` drops tables after each test):

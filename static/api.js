@@ -3,7 +3,7 @@
  * Handles timeouts, network errors, and standardized response processing.
  */
 async function apiFetch(url, options = {}) {
-    const timeout = 5000; // 5 second timeout
+    const timeout = options.timeout || 5000; // Default 5 second timeout
     const controller = new AbortController();
     const id = setTimeout(() => controller.abort(), timeout);
 

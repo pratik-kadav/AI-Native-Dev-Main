@@ -37,12 +37,23 @@ class AppointmentStateService:
             'actor_role': actor.role if actor else None
         }
         
-        # PHI Exposure Control: Only Practitioners get full data
+        # PHI Exposure Control:
+        # - PRACTITIONER gets full PHI + clinical notes
+        # - CLINIC_RECEPTIONIST gets intake complaint/symptoms + boolean note presence (never note text)
+        # - Other roles (e.g. ADMIN) remain masked
+        has_clinical_notes = bool(apt.clinical_notes and str(apt.clinical_notes).strip())
         if viewer_role == 'PRACTITIONER':
             dto.update({
                 'reason_for_visit': apt.reason_for_visit,
                 'symptoms': apt.symptoms,
-                'clinical_notes': apt.clinical_notes
+                'clinical_notes': apt.clinical_notes,
+                'has_clinical_notes': has_clinical_notes,
+            })
+        elif viewer_role == 'CLINIC_RECEPTIONIST':
+            dto.update({
+                'reason_for_visit': apt.reason_for_visit,
+                'symptoms': apt.symptoms,
+                'has_clinical_notes': has_clinical_notes,
             })
             
         return dto
@@ -246,12 +257,15 @@ class AppointmentStateService:
                 apt = Appointment.query.filter_by(id=apt_id, practitioner_id=practitioner_id).with_for_update().first()
                 if not apt: raise NotFoundError("Apt not found.", "Appointment not found.")
                 
-                if apt.status != 'CHECKED_IN':
+                if apt.status not in ('CHECKED_IN', 'COMPLETED'):
                     raise ConflictError("Invalid status for completion.", "Appointment cannot be completed.")
                 
+                was_completed = (apt.status == 'COMPLETED')
                 apt.clinical_notes = clinical_notes
                 apt.status = 'COMPLETED'
-                _create_audit_log(user_id, "APPOINTMENT_COMPLETED", f"Appointment {apt_id} marked COMPLETED.")
+                action = "CLINICAL_NOTES_UPDATED" if was_completed else "APPOINTMENT_COMPLETED"
+                detail = f"Clinical notes updated for appointment {apt_id}." if was_completed else f"Appointment {apt_id} marked COMPLETED."
+                _create_audit_log(user_id, action, detail)
             
             db.session.commit()
             # For completion, practitioner user_id implies PRACTITIONER role access

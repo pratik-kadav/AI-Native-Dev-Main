@@ -8,28 +8,130 @@
     <div class="space-y-4 mb-6">
         <div class="p-4 bg-surface-container-low rounded-md">
             <p class="text-[10px] font-bold text-primary uppercase">Chief Complaint</p>
-            <p class="text-sm text-on-surface">{{ apt['reason_for_visit'] }}</p>
+            <p class="text-sm text-on-surface">{{ apt.get('reason_for_visit') or 'Not provided' }}</p>
         </div>
         <div class="p-4 bg-surface-container-low rounded-md">
             <p class="text-[10px] font-bold text-primary uppercase">Reported Symptoms</p>
-            <p class="text-sm text-on-surface">{{ apt['symptoms'] }}</p>
+            <p class="text-sm text-on-surface">{{ apt.get('symptoms') or 'Not provided' }}</p>
         </div>
     </div>
     
-    {% if current_user.role == 'PRACTITIONER' and apt['status'] != 'COMPLETED' %}
+    {% if current_user.role == 'PRACTITIONER' and apt['status'] in ['CHECKED_IN', 'COMPLETED'] %}
     <form action="{{ url_for('staff.view_chart', apt_id=apt['id']) }}" method="POST" class="space-y-4 border-t border-surface-container-highest pt-6">
         <div>
-            <label class="block text-sm font-semibold text-on-surface">Clinical Notes</label>
-            <textarea name="clinical_notes" rows="5" required class="mt-1 block w-full px-3 py-2 bg-background border border-surface-container-highest rounded-md focus:ring-primary focus:border-primary">{{ apt['clinical_notes'] if apt['clinical_notes'] else '' }}</textarea>
+            <div class="flex items-center justify-between mb-2">
+                <label for="clinical-notes-input" class="block text-sm font-semibold text-on-surface">Clinical Notes</label>
+                <div class="flex items-center gap-1 text-xs">
+                    <button type="button" id="tab-write" onclick="setNotesMode('write')" class="px-2.5 py-1 rounded font-semibold bg-primary text-white">Write</button>
+                    <button type="button" id="tab-preview" onclick="setNotesMode('preview')" class="px-2.5 py-1 rounded font-semibold bg-surface-container-low text-on-surface">Preview</button>
+                </div>
+            </div>
+
+            <div id="notes-toolbar" class="flex flex-wrap gap-1 mb-2 p-1.5 bg-surface-container-low border border-surface-container-highest rounded-md">
+                <button type="button" onclick="insertNoteSyntax('## ', '')" class="px-2 py-1 text-xs font-semibold rounded hover:bg-surface-container-highest" title="Heading">H</button>
+                <button type="button" onclick="wrapNoteSelection('**', '**', 'bold text')" class="px-2 py-1 text-xs font-bold rounded hover:bg-surface-container-highest" title="Bold">B</button>
+                <button type="button" onclick="wrapNoteSelection('*', '*', 'italic text')" class="px-2 py-1 text-xs italic rounded hover:bg-surface-container-highest" title="Italic">I</button>
+                <button type="button" onclick="insertNoteSyntax('- ', '')" class="px-2 py-1 text-xs font-semibold rounded hover:bg-surface-container-highest" title="Bullet List">• List</button>
+                <button type="button" onclick="insertNoteSyntax('1. ', '')" class="px-2 py-1 text-xs font-semibold rounded hover:bg-surface-container-highest" title="Numbered List">1. List</button>
+            </div>
+
+            <textarea id="clinical-notes-input" name="clinical_notes" rows="6" required placeholder="Use # Heading, **bold**, *italic*, - bullet, 1. numbered..." class="mt-1 block w-full px-3 py-2 bg-background border border-surface-container-highest rounded-md focus:ring-primary focus:border-primary text-sm">{{ apt.get('clinical_notes') or '' }}</textarea>
+
+            <div id="notes-preview-pane" class="hidden mt-1 p-3 min-h-[140px] bg-surface-container-low border border-surface-container-highest rounded-md text-sm text-on-surface clinical-notes-body"></div>
         </div>
         <button type="submit" class="w-full bg-primary text-white font-semibold py-2 rounded-md hover:bg-opacity-95 transition">
-            Save Chart & Complete Visit
+            {{ 'Update Clinical Notes' if apt['status'] == 'COMPLETED' else 'Save Chart & Complete Visit' }}
         </button>
     </form>
+
+    <script>
+        function wrapNoteSelection(before, after, placeholder) {
+            const ta = document.getElementById('clinical-notes-input');
+            const start = ta.selectionStart;
+            const end = ta.selectionEnd;
+            const selected = ta.value.slice(start, end) || placeholder;
+            ta.setRangeText(before + selected + after, start, end, 'select');
+            ta.focus();
+        }
+
+        function insertNoteSyntax(prefix, placeholder) {
+            const ta = document.getElementById('clinical-notes-input');
+            const start = ta.selectionStart;
+            const lineStart = ta.value.lastIndexOf('\n', start - 1) + 1;
+            ta.setRangeText(prefix + placeholder, lineStart, lineStart, 'end');
+            ta.focus();
+        }
+
+        function escapeHtmlClient(str) {
+            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function formatInlineClient(line) {
+            return line
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/(^|[^*])\*([^*]+?)\*(?!\*)/g, '$1<em>$2</em>');
+        }
+
+        function renderMarkdownPreview(raw) {
+            if (!raw || !raw.trim()) return '<p class="cn-p italic text-on-surface-variant">Nothing to preview.</p>';
+            const lines = escapeHtmlClient(raw.replace(/\r\n?/g, '\n')).split('\n');
+            const out = [];
+            let para = [], inUl = false, inOl = false;
+            const flushPara = () => { if (para.length) { out.push('<p class="cn-p">' + para.map(formatInlineClient).join('<br>') + '</p>'); para = []; } };
+            const closeLists = () => { if (inUl) { out.push('</ul>'); inUl = false; } if (inOl) { out.push('</ol>'); inOl = false; } };
+
+            for (const rawLine of lines) {
+                const s = rawLine.trim();
+                if (!s) { flushPara(); closeLists(); continue; }
+                const hm = s.match(/^(#{1,3})\s+(.+)$/);
+                if (hm) { flushPara(); closeLists(); const lvl = hm[1].length; out.push(`<h${lvl+1} class="cn-h${lvl}">${formatInlineClient(hm[2])}</h${lvl+1}>`); continue; }
+                const um = s.match(/^[-*]\s+(.+)$/);
+                if (um) { flushPara(); if (inOl) { out.push('</ol>'); inOl = false; } if (!inUl) { out.push('<ul class="cn-ul">'); inUl = true; } out.push(`<li>${formatInlineClient(um[1])}</li>`); continue; }
+                const om = s.match(/^\d+\.\s+(.+)$/);
+                if (om) { flushPara(); if (inUl) { out.push('</ul>'); inUl = false; } if (!inOl) { out.push('<ol class="cn-ol">'); inOl = true; } out.push(`<li>${formatInlineClient(om[1])}</li>`); continue; }
+                closeLists(); para.push(s);
+            }
+            flushPara(); closeLists();
+            return out.join('\n');
+        }
+
+        function setNotesMode(mode) {
+            const ta = document.getElementById('clinical-notes-input');
+            const toolbar = document.getElementById('notes-toolbar');
+            const preview = document.getElementById('notes-preview-pane');
+            const tabWrite = document.getElementById('tab-write');
+            const tabPreview = document.getElementById('tab-preview');
+            if (mode === 'preview') {
+                preview.innerHTML = renderMarkdownPreview(ta.value);
+                ta.classList.add('hidden');
+                toolbar.classList.add('hidden');
+                preview.classList.remove('hidden');
+                tabPreview.className = 'px-2.5 py-1 rounded font-semibold bg-primary text-white';
+                tabWrite.className = 'px-2.5 py-1 rounded font-semibold bg-surface-container-low text-on-surface';
+            } else {
+                preview.classList.add('hidden');
+                ta.classList.remove('hidden');
+                toolbar.classList.remove('hidden');
+                tabWrite.className = 'px-2.5 py-1 rounded font-semibold bg-primary text-white';
+                tabPreview.className = 'px-2.5 py-1 rounded font-semibold bg-surface-container-low text-on-surface';
+            }
+        }
+    </script>
+    {% elif current_user.role == 'PRACTITIONER' %}
+    <div class="p-4 bg-surface-container-low rounded-md border-t border-surface-container-highest pt-6">
+        <p class="text-[10px] font-bold text-primary uppercase mb-1">Clinical Notes</p>
+        {% if apt.get('clinical_notes') %}
+            <div class="text-sm text-on-surface clinical-notes-body">{{ apt.get('clinical_notes') | clinical_markdown }}</div>
+        {% else %}
+            <p class="text-sm text-on-surface">No notes recorded.</p>
+        {% endif %}
+    </div>
     {% else %}
     <div class="p-4 bg-surface-container-low rounded-md border-t border-surface-container-highest pt-6">
         <p class="text-[10px] font-bold text-primary uppercase">Clinical Notes</p>
-        <p class="text-sm text-on-surface">{{ apt['clinical_notes'] if apt['clinical_notes'] else 'No notes recorded.' }}</p>
+        <p class="text-sm italic text-on-surface-variant">
+            {{ 'clinical note found, redacted for patient privacy' if apt.get('has_clinical_notes') else 'no clinical notes found' }}
+        </p>
     </div>
     {% endif %}
 </div>

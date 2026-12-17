@@ -1,7 +1,7 @@
 from flask import jsonify, request, flash, redirect, url_for, current_app
 from app.exceptions import (
     HospitalDomainError, NotFoundError, ConflictError, 
-    ValidationError, ForbiddenError, BookingConflictError
+    ValidationError, ForbiddenError, BookingConflictError, AIServiceError
 )
 from app.models import db
 
@@ -10,7 +10,8 @@ DOMAIN_TO_HTTP = {
     ConflictError: 409,
     BookingConflictError: 409,
     ValidationError: 400,
-    ForbiddenError: 403
+    ForbiddenError: 403,
+    AIServiceError: 502
 }
 
 def register_error_handlers(app):

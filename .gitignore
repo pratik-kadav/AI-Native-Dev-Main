@@ -15,6 +15,11 @@ instance/
 htmlcov/
 
 chroma_db
+.chroma_db/
+logs/
+pytest.ini
+docs/Work-Items-Phase1-2.pdf
+docs/Work-Items-Phase3-4.pdf
 *.db
 *.sqlite
 *.sqlite3

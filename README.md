@@ -40,6 +40,57 @@ Business logic and transactional integrity live in `app/services/`, keeping `app
 
 ---
 
+## Visual Architecture & Flows
+
+![Hospital Appointment & AI Assistant System Flow](docs/images/rag-and-clinical-architecture.jpg)
+
+### 1. Appointment Lifecycle & Emergency Preemption
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING_VERIFICATION: Patient self-books (/book)
+    [*] --> SCHEDULED: Receptionist books
+    PENDING_VERIFICATION --> CONFIRMED: Receptionist confirms
+    PENDING_VERIFICATION --> PROPOSED_RESCHEDULE: Propose new time
+    PROPOSED_RESCHEDULE --> CONFIRMED: Patient accepts
+    PENDING_VERIFICATION --> CANCELLED: Cancel (>2h lockout for patient)
+    SCHEDULED --> CHECKED_IN: Assign operational ClinicRoom
+    CONFIRMED --> CHECKED_IN: Assign operational ClinicRoom
+    CHECKED_IN --> COMPLETED: Practitioner saves clinical notes
+    SCHEDULED --> BUMPED: Admin Emergency Preemption (/admin/preempt)
+    CONFIRMED --> BUMPED: Admin Emergency Preemption (/admin/preempt)
+```
+
+### 2. 3-Layer Audience-Aware RAG Assistant
+```mermaid
+flowchart TD
+    U[User opens Ask Assistant sidebar] --> L1[Layer 1: Static FAQs<br/>knowledge/faqs.json - Zero API calls]
+    U --> Q[User types custom question]
+    Q --> C[Clean query: redact PII + escape delimiters]
+    C --> L2[Layer 2: ChromaDB qa_cache<br/>Scoped by audience + policy_version]
+    L2 -->|Similarity >= 0.82| HIT[Show Cached Answer +<br/>'Didnt help? Try with AI']
+    L2 -->|Miss| MISS[Show 'Try with AI' button]
+    HIT -->|Click Try with AI| L3
+    MISS -->|Click Try with AI| L3[Layer 3: Hybrid Retrieval<br/>0.70 Cosine + 0.30 Keyword over 70 chunks]
+    L3 --> LLM[Gemini Grounded Prompt<br/>prompts/app/rag/assistant_v1.md]
+    LLM --> VAL[Validate JSON + Verify cited_chunk_ids]
+    VAL -->|sufficient_context = true| SAVE[Return Answer + Write to qa_cache + Log JSONL]
+    VAL -->|sufficient_context = false| REFUSE[Honest Refusal + Log JSONL]
+```
+
+### 3. Role-Scoped PHI & Clinical Note Simplification
+```mermaid
+flowchart LR
+    DOC[Practitioner writes Markdown notes] --> ENC[(Fernet-Encrypted DB<br/>clinical_notes_encrypted)]
+    ENC -->|Practitioner| FULL[Full Chart + Edit]
+    ENC -->|Receptionist| REDACT[Chief Complaint & Symptoms only<br/>Notes redacted for privacy]
+    ENC -->|Admin| MASK[All clinical PHI masked]
+    ENC -->|Patient via /appointments/view/token| PAT[Formatted Clinical Notes]
+    PAT -->|One-Time Click| SIMP[POST /api/v1/appointments/simplify<br/>summarize_v1.md + Gemini JSON]
+    SIMP --> CACHE[(simplified_notes_encrypted<br/>Auto-cleared if doctor edits note)]
+```
+
+---
+
 ## How to Everything
 
 ### 1. First-Time Setup
